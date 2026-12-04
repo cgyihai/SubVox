@@ -11,8 +11,10 @@
 //! `model::options` 一处说了算。
 
 use super::App;
-use crate::ui::theme::{self, FIELD_W, LABEL_W};
+use crate::ui::theme::{FIELD_W, LABEL_W};
+use crate::ui::{icons, theme};
 use egui::{ComboBox, DragValue, RichText, Ui};
+use subvox::avs::model::languages::{LangEntry, menu_groups};
 use subvox::avs::model::options::{
     FRAME_RATES, ImageMode, PgsMatrix, PgsTarget, ProgressMode, VIDEO_FORMATS,
 };
@@ -516,18 +518,178 @@ fn language(app: &mut App, ui: &mut Ui) {
         t("语言代码", "Language"),
         "-l, --language",
         t(
-            "写进 BDN 的 Language Code，如 chi / eng。",
-            "Language Code written into the BDN, e.g. chi / eng.",
+            "写进 BDN 的 ISO 639-2 三字母语言码。可直接输入，也可从下拉表里选；
+前排是常用语种，后面是完整代码表，输入时会按代码或语言名过滤。",
+            "ISO 639-2 three-letter language code written into the BDN. Type it directly or pick it from the list;
+common languages come first, followed by the complete table, and typing filters by code or language name.",
         ),
     );
     let width = combo_width(ui);
-    theme::text_edit(
+    const ARROW_W: f32 = 26.0;
+    let edit_w = (width - ARROW_W).max(80.0);
+    let popup_id = ui.make_persistent_id("bd_language_popup");
+
+    // egui 没有现成的“可编辑 ComboBox”，这里自己拼一个：外框与下拉钮是一个
+    // 整体，输入框本身去掉边框嵌在左边。外观保持与普通下拉一致，行为保持与
+    // TypeSub 一致——既能选，也能直接打制作软件要求的自定义三字母码。
+    let (rect, row) =
+        ui.allocate_exact_size(egui::vec2(width, theme::CONTROL_H), egui::Sense::hover());
+    let frame_shape = ui.painter().add(egui::Shape::Noop);
+    let mut edit_response = None;
+    let mut arrow_response = None;
+    ui.allocate_new_ui(egui::UiBuilder::new().max_rect(rect), |ui| {
+        ui.spacing_mut().item_spacing.x = 0.0;
+        ui.horizontal_centered(|ui| {
+            edit_response = Some(
+                ui.add_sized(
+                    [edit_w, theme::CONTROL_H],
+                    egui::TextEdit::singleline(&mut app.options.language)
+                        .hint_text("zho")
+                        .frame(false)
+                        .vertical_align(egui::Align::Center),
+                )
+                .on_hover_text(&hint),
+            );
+            let (_, arrow) =
+                ui.allocate_exact_size(egui::vec2(ARROW_W, theme::CONTROL_H), egui::Sense::click());
+            arrow_response = Some(arrow.on_hover_text(&hint));
+        });
+    });
+    let edit = edit_response.expect("language edit was allocated");
+    let arrow = arrow_response.expect("language arrow was allocated");
+    if arrow.clicked() {
+        ui.memory_mut(|m| m.toggle_popup(popup_id));
+    }
+
+    let visuals = ui.visuals();
+    let widget_visuals = if !ui.is_enabled() {
+        &visuals.widgets.noninteractive
+    } else if edit.has_focus() {
+        &visuals.widgets.active
+    } else if edit.hovered() || arrow.hovered() {
+        &visuals.widgets.hovered
+    } else {
+        &visuals.widgets.inactive
+    };
+    let stroke = if edit.has_focus() {
+        visuals.selection.stroke
+    } else {
+        widget_visuals.bg_stroke
+    };
+    ui.painter().set(
+        frame_shape,
+        epaint_shape(
+            rect,
+            widget_visuals.corner_radius,
+            visuals.extreme_bg_color,
+            stroke,
+        ),
+    );
+    let chevron = egui::Rect::from_center_size(
+        egui::pos2(rect.right() - ARROW_W / 2.0, rect.center().y),
+        egui::vec2(12.0, 12.0),
+    );
+    let chevron_color = if !ui.is_enabled() {
+        widget_visuals.text_color()
+    } else if arrow.hovered() {
+        theme::text_strong(visuals)
+    } else {
+        theme::muted(visuals)
+    };
+    icons::chevron_down(ui.painter(), chevron, chevron_color);
+
+    egui::popup_below_widget(
         ui,
-        width,
-        egui::TextEdit::singleline(&mut app.options.language),
-    )
-    .on_hover_text(&hint);
+        popup_id,
+        &row,
+        egui::PopupCloseBehavior::CloseOnClickOutside,
+        |ui| {
+            ui.set_min_width(width.max(300.0));
+            ui.set_max_width(420.0);
+            let typed = app.options.language.clone();
+            let current = typed.trim().to_ascii_lowercase();
+            let (mainstream, rest) = menu_groups(&typed, &language_menu_tr);
+            egui::ScrollArea::vertical()
+                .id_salt("bd_language_menu")
+                .max_height(330.0)
+                .auto_shrink([false, true])
+                .show(ui, |ui| {
+                    let separate = !mainstream.is_empty() && !rest.is_empty();
+                    language_entries(app, ui, mainstream, &current);
+                    if !rest.is_empty() {
+                        if separate {
+                            ui.separator();
+                        }
+                        language_entries(app, ui, rest, &current);
+                    }
+                });
+        },
+    );
     ui.end_row();
+}
+
+/// 外框形状。单独一个函数是为了让上面的控件拼法读起来不把重心放在 egui
+/// 的底层绘制类型上。
+fn epaint_shape(
+    rect: egui::Rect,
+    radius: egui::CornerRadius,
+    fill: egui::Color32,
+    stroke: egui::Stroke,
+) -> egui::Shape {
+    egui::Shape::Rect(egui::epaint::RectShape::new(
+        rect,
+        radius,
+        fill,
+        stroke,
+        egui::StrokeKind::Inside,
+    ))
+}
+
+/// 下拉的一组语言项。选中后立即把输入框收敛为三字母码——命令行与 BDN 里
+/// 真正要的是码，语言名只负责让人认得出来。
+fn language_entries(app: &mut App, ui: &mut Ui, entries: Vec<LangEntry>, current: &str) {
+    for (code, label) in entries {
+        if ui.selectable_label(code == current, label).clicked() {
+            app.options.language = code.to_string();
+            ui.memory_mut(|m| m.close_popup());
+        }
+    }
+}
+
+/// TypeSub 的语言名翻译入口。SubVox 没有 gettext 表，这里至少把常用语种
+/// 按界面语言本地化；其余语言保留 ISO 英文原名。
+fn language_menu_tr(key: &str) -> String {
+    let Some(name) = key.strip_prefix("lang:") else {
+        return key.to_string();
+    };
+    if i18n::is_en() {
+        return key.to_string();
+    }
+    match name {
+        "Chinese" => "中文",
+        "English" => "英语",
+        "Japanese" => "日语",
+        "Korean" => "韩语",
+        "French" => "法语",
+        "German" => "德语",
+        "Spanish" => "西班牙语",
+        "Russian" => "俄语",
+        "Portuguese" => "葡萄牙语",
+        "Italian" => "意大利语",
+        "Thai" => "泰语",
+        "Vietnamese" => "越南语",
+        "Arabic" => "阿拉伯语",
+        "Hindi" => "印地语",
+        "Turkish" => "土耳其语",
+        "Indonesian" => "印度尼西亚语",
+        "Dutch" => "荷兰语",
+        "Polish" => "波兰语",
+        "Swedish" => "瑞典语",
+        "Ukrainian" => "乌克兰语",
+        "Undetermined" => "未指定",
+        _ => return key.to_string(),
+    }
+    .to_string()
 }
 
 fn track_title(app: &mut App, ui: &mut Ui) {

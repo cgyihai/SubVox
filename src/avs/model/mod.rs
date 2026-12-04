@@ -4,5 +4,6 @@
 //! 这一层不知道界面存在，也不知道子进程存在，所以可以脱离 egui 单测。
 
 pub mod job;
+pub mod languages;
 pub mod options;
 pub mod subtitle;
