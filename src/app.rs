@@ -19,14 +19,18 @@ use crate::pages;
 use crate::ui::{self, theme};
 use egui::ThemePreference;
 use std::path::PathBuf;
+use subvox::avs::model::job as avs_job;
 use subvox::config;
 use subvox::i18n::{self, Lang, t};
+use subvox::supes::model::job as enc_job;
 
 /// 当前显示的页面。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Page {
-    /// 字幕渲染与编码合一的处理页
-    Process,
+    /// ASS/SSA/SRT 字幕渲染
+    Avs,
+    /// BDN+XML / SUP / PES 编码与转换
+    Supes,
     /// 设置
     Settings,
 }
@@ -35,22 +39,26 @@ impl Page {
     /// 侧栏与标题栏上的名字。
     pub fn title(self) -> &'static str {
         match self {
-            Self::Process => t("字幕处理", "Process"),
+            Self::Avs => t("字幕渲染", "Render"),
+            Self::Supes => t("字幕编码", "Encode"),
             Self::Settings => t("设置", "Settings"),
         }
     }
 
     fn as_key(self) -> &'static str {
         match self {
-            Self::Process => "process",
+            Self::Avs => "avs",
+            Self::Supes => "supes",
             Self::Settings => "settings",
         }
     }
 
     fn from_key(s: &str) -> Option<Self> {
         match s {
-            // 1.x 早期开发配置里还是两个旧页；统一后都映射到处理页。
-            "process" | "avs" | "supes" => Some(Self::Process),
+            "avs" => Some(Self::Avs),
+            "supes" => Some(Self::Supes),
+            // 短暂的统一页实验配置映射回渲染页；编码页本身仍是 "supes"。
+            "process" => Some(Self::Avs),
             "settings" => Some(Self::Settings),
             _ => None,
         }
@@ -108,7 +116,7 @@ impl Settings {
             page: config::get("page")
                 .and_then(|v| Page::from_key(&v))
                 .filter(|p| *p != Page::Settings) // 设置页不作为启动页
-                .unwrap_or(Page::Process),
+                .unwrap_or(Page::Avs),
             // 出厂灰色：中性、不抢内容
             accent: config::get("accent")
                 .and_then(|v| theme::Accent::from_key(&v))
@@ -150,7 +158,8 @@ pub struct App {
     pub page: Page,
     /// 最近一个**工具**页。在设置页上拖进文件夹时，交给它。
     last_tool: Page,
-    pub process: pages::process::App,
+    pub avs: pages::avs::App,
+    pub supes: pages::supes::App,
     /// 深浅色偏好：跟随系统 / 固定深色 / 固定浅色。
     ///
     /// 存下来才能画出"现在是跟随还是固定"——只调 `ctx.set_theme` 的话，界面只
@@ -185,7 +194,8 @@ impl App {
     pub fn new(
         cc: &eframe::CreationContext<'_>,
         s: Settings,
-        process: pages::process::App,
+        avs: pages::avs::App,
+        supes: pages::supes::App,
     ) -> Self {
         theme::install(&cc.egui_ctx);
         if let Some(c) = config::get("accent_rgb").and_then(|v| theme::from_hex(&v)) {
@@ -208,7 +218,8 @@ impl App {
             mica: ui::mica::Mica::default(),
             page: s.page,
             last_tool: s.page,
-            process,
+            avs,
+            supes,
             theme: s.theme,
             zoom: s.zoom,
             zoom_draft: None,
@@ -292,7 +303,8 @@ impl App {
     /// 某一页是否正在跑任务。
     pub fn busy(&self, page: Page) -> bool {
         match page {
-            Page::Process => self.process.is_running(),
+            Page::Avs => self.avs.is_running(),
+            Page::Supes => self.supes.is_running(),
             Page::Settings => false,
         }
     }
@@ -305,8 +317,74 @@ impl App {
     /// 两边都认不出的交给当前页——它会在日志里说清楚为什么没收。当前页一个都没
     /// 收到、另一页收到了，就切过去：拖进来的东西去了哪，用户要看得见。
     pub fn route_paths(&mut self, paths: Vec<PathBuf>) {
-        self.process.accept_paths(paths);
-        self.set_page(Page::Process);
+        let (split, paths): (Vec<_>, Vec<_>) =
+            paths.into_iter().partition(|p| enc_job::is_split_source(p));
+        let mut render = Vec::new();
+        let mut encode = Vec::new();
+        let mut rest = Vec::new();
+        for p in paths {
+            if p.is_dir() {
+                let entries: Vec<_> = std::fs::read_dir(&p)
+                    .map(|rd| rd.flatten().map(|e| e.path()).collect())
+                    .unwrap_or_default();
+                let has_render = entries.iter().any(|e| avs_job::is_subtitle(e));
+                let has_encode = entries.iter().any(|e| enc_job::is_input(e));
+                if has_render {
+                    render.push(p.clone());
+                }
+                if has_encode {
+                    encode.push(p.clone());
+                }
+                if !has_render && !has_encode {
+                    rest.push(p);
+                }
+            } else if avs_job::is_subtitle(&p) {
+                render.push(p);
+            } else if enc_job::is_input(&p) {
+                encode.push(p);
+            } else {
+                rest.push(p);
+            }
+        }
+
+        let got_render = !render.is_empty();
+        let got_encode = !encode.is_empty() || !split.is_empty();
+        if !split.is_empty() {
+            self.supes.accept_split_sources(split);
+        }
+        if got_render {
+            self.avs.accept_paths(render);
+        }
+        if !encode.is_empty() {
+            self.supes.accept_paths(encode);
+        }
+
+        // 两边都认不出的交给当前工具页，让它在自己的日志里说明原因；在设置页
+        // 拖入时则交给最近使用的工具页。
+        let had_rest = !rest.is_empty();
+        if had_rest {
+            let fallback = if self.page == Page::Settings {
+                self.last_tool
+            } else {
+                self.page
+            };
+            match fallback {
+                Page::Avs => self.avs.accept_paths(rest),
+                Page::Supes => self.supes.accept_paths(rest),
+                Page::Settings => {}
+            }
+        }
+
+        // 只有一种输入时直接切到那一页；两种都有时留在当前页，避免拖一次文件夹
+        // 就把用户从正在看的队列里拽走。
+        match (got_render, got_encode) {
+            (true, false) => self.set_page(Page::Avs),
+            (false, true) => self.set_page(Page::Supes),
+            _ if self.page == Page::Settings && had_rest => {
+                self.set_page(self.last_tool);
+            }
+            _ => {}
+        }
     }
 
     // ---------- 窗口尺寸 ----------
@@ -405,7 +483,8 @@ impl eframe::App for App {
             ui::window_chrome::hide_now();
             self.save_window_size(ctx);
             // 先按正常途径停掉 CLI（它们会收到终止）；作业对象是兜底
-            self.process.cancel();
+            self.avs.cancel();
+            self.supes.cancel();
             ui::window_chrome::quit();
         }
         // 启动时模块会"闪一下"：面板高度、表格列宽、卡片尺寸都要先量一遍内容才定得
@@ -428,7 +507,8 @@ impl eframe::App for App {
         self.mica.paint(ctx, self.mica_on);
 
         // 两页都收消息：不在眼前的那一页也可能正在跑
-        self.process.poll();
+        self.avs.poll();
+        self.supes.poll();
         self.track_zoom(ctx);
 
         // 拖入：egui 把整帧内落下的文件攒在 raw.dropped_files 里
@@ -463,7 +543,8 @@ impl eframe::App for App {
             .frame(theme::chrome(ctx))
             .show(ctx, |ui| ui::title_bar::show(self, ui));
         match self.page {
-            Page::Process => self.process.show(ctx),
+            Page::Avs => self.avs.show(ctx),
+            Page::Supes => self.supes.show(ctx),
             Page::Settings => {
                 theme::page_header(ctx, "settings", t("设置", "Settings"));
                 egui::CentralPanel::default()
@@ -506,7 +587,7 @@ mod tests {
 
     #[test]
     fn test_page_keys_round_trip() {
-        for p in [Page::Process, Page::Settings] {
+        for p in [Page::Avs, Page::Supes, Page::Settings] {
             assert_eq!(Page::from_key(p.as_key()), Some(p));
         }
     }

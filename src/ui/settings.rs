@@ -107,21 +107,21 @@ pub fn show(app: &mut App, ui: &mut Ui) {
 
             group(ui, t("组件", "Components"));
             card(ui, |ui| {
-                let avs = component(app.process.avs.cli.as_deref(), app.process.avs.cli_version.as_deref());
+                let avs = component(app.avs.cli.as_deref(), app.avs.cli_version.as_deref());
                 row(
                     ui,
                     icons::captions,
                     t("字幕渲染 · SUPes", "Render · SUPes"),
                     &avs,
                     |ui| {
-                        let cli = app.process.avs.cli.clone();
+                        let cli = app.avs.cli.clone();
                         if help_button(ui, cli.is_some())
                             && let Some(exe) = cli
                         {
                             app.cli_help = Some(crate::ui::cli_help::CliHelp {
                                 supes: false,
                                 name: "SUPes".to_string(),
-                                version: app.process.avs.cli_version.clone().unwrap_or_default(),
+                                version: app.avs.cli_version.clone().unwrap_or_default(),
                                 command: "supes render-ass --help".to_string(),
                                 text: cli_help_text(&exe, &["render-ass", "--help"]),
                             });
@@ -129,21 +129,21 @@ pub fn show(app: &mut App, ui: &mut Ui) {
                     },
                 );
                 divider(ui);
-                let supes = component(app.process.supes.exe.as_deref(), app.process.supes.exe_version.as_deref());
+                let supes = component(app.supes.exe.as_deref(), app.supes.exe_version.as_deref());
                 row(
                     ui,
                     icons::closed_caption,
                     t("字幕编码 · SUPes", "Encode · SUPes"),
                     &supes,
                     |ui| {
-                        let exe = app.process.supes.exe.clone();
+                        let exe = app.supes.exe.clone();
                         if help_button(ui, exe.is_some())
                             && let Some(exe) = exe
                         {
                             app.cli_help = Some(crate::ui::cli_help::CliHelp {
                                 supes: true,
                                 name: "SUPes".to_string(),
-                                version: app.process.supes.exe_version.clone().unwrap_or_default(),
+                                version: app.supes.exe_version.clone().unwrap_or_default(),
                                 command: "supes --help".to_string(),
                                 text: cli_help_text(&exe, &["--help"]),
                             });

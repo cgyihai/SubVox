@@ -5,5 +5,4 @@
 //! * [`supes`]：SUPes —— BDN+XML / SUP / PES 编码与转换为蓝光 PGS
 
 pub mod avs;
-pub mod process;
 pub mod supes;

@@ -6,8 +6,8 @@
 //! ## 它是什么
 //!
 //! 原来是两个独立的程序：`avs2bdnxml_gui`（ASS → BDN+XML / SUP / PES）与
-//! `supes_gui`（BDN+XML / SUP / PES → 蓝光 PGS）。现在二者合并为同一个处理页：
-//! ASS/SSA/SRT 暴露渲染选项，XML/SUP/PES 暴露编码/转换选项，不适用的选项会被锁定。
+//! `supes_gui`（BDN+XML / SUP / PES → 蓝光 PGS）。现在二者共用同一套核心与同一个
+//! 外壳，左侧导航分为「字幕渲染」与「字幕编码」两页；两页可同时保持各自任务状态。
 //!
 //! 渲染与编码核心都直接编进本程序。只有 VSFilterMod 并行渲染
 //! 出于隔离需要，会启动**本程序自身的隐藏工作进程副本**；发布目录不再需要
@@ -18,8 +18,8 @@
 //! ```text
 //! lib:  avs/  supes/     两个工具的数据层与执行层（参数映射、协议解析）
 //!       i18n  config     界面语言、exe 旁边的 subvox.ini
-//! bin:  pages/process/   合并后的类型感知处理页
-//!       pages/avs|supes/ 两类任务各自的状态与面板实现
+//! bin:  pages/avs/       字幕渲染页（状态 + 面板）
+//!       pages/supes/     字幕编码页（状态 + 面板）
 //!       ui/              外壳：标题栏、侧栏、设置页，以及共用的主题与窗口外框
 //!       app.rs           顶层：页面切换、拖入分发、深浅色 / 语言 / 缩放
 //! ```
@@ -146,9 +146,9 @@ fn run_gui() -> eframe::Result<()> {
     if settings.mica {
         ui::mica::preload();
     }
-    // 处理页初始状态：确认内置核心与渲染插件可用。
+    // 两个工具页的初始状态：确认内置核心与渲染插件可用。
     // 启动日志里的文字要按语言写，所以放在设好语言之后
-    let pages = std::thread::spawn(pages::process::App::new);
+    let pages = std::thread::spawn(|| (pages::avs::App::new(), pages::supes::App::default()));
 
     // 窗口在 egui 缩放生效**之前**就创建了，那时 1 点 = 1 个系统逻辑像素；
     // 所以这里直接给放大后的尺寸，缩放一生效，它正好就是 BASE_WINDOW 那么多点。
@@ -193,8 +193,8 @@ fn run_gui() -> eframe::Result<()> {
                 o.max_passes = std::num::NonZeroUsize::new(3).unwrap();
             });
             // 后台那份这时早已做完（显卡初始化比它慢得多），join 基本不用等
-            let process = pages.join().expect("初始化处理页的线程崩溃");
-            let mut app = app::App::new(cc, settings, process);
+            let (avs, supes) = pages.join().expect("初始化工具页的线程崩溃");
+            let mut app = app::App::new(cc, settings, avs, supes);
             if !args.is_empty() {
                 app.route_paths(args);
             }

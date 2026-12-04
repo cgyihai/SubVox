@@ -53,7 +53,8 @@ pub fn show(app: &mut App, ui: &mut Ui) {
     ui.add_space(4.0);
     collapse_button(app, ui);
     ui.add_space(4.0);
-    nav_item(app, ui, Page::Process, alpha, &mut selected);
+    nav_item(app, ui, Page::Avs, alpha, &mut selected);
+    nav_item(app, ui, Page::Supes, alpha, &mut selected);
 
     ui.with_layout(egui::Layout::bottom_up(egui::Align::Min), |ui| {
         ui.spacing_mut().item_spacing.y = 0.0;
@@ -261,7 +262,8 @@ fn nav_item(app: &mut App, ui: &mut Ui, page: Page, alpha: f32, selected_rect: &
     let fg = theme::text_strong(&v);
     let icon = icon_rect(rect);
     let svg = match page {
-        Page::Process => icons::Svg::Subtitles,
+        Page::Avs => icons::Svg::Subtitles,
+        Page::Supes => icons::Svg::ClosedCaption,
         Page::Settings => icons::Svg::Settings,
     };
     // 设置：点一下齿轮转一整圈
@@ -282,7 +284,8 @@ fn nav_item(app: &mut App, ui: &mut Ui, page: Page, alpha: f32, selected_rect: &
     if busy {
         if expanded {
             let pct = match page {
-                Page::Process => app.process.overall(),
+                Page::Avs => app.avs.overall(),
+                Page::Supes => app.supes.overall(),
                 Page::Settings => 0.0,
             };
             ui.painter().text(
