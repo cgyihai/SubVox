@@ -210,7 +210,6 @@ jobs:
           Keep the files in this folder together. The GUI loads the bundled
           VSFilterMod plugin automatically; no separate renderer installation is needed.
           TXT
-          sed -i 's/^          //' "$pkg/README-first.txt"
           if [ "${{ matrix.archive }}" = "zip" ]; then
             if [ "$RUNNER_OS" = "Windows" ]; then
               (cd "$pkg" && 7z a -tzip -r "../${pkg}.zip" . >/dev/null)
