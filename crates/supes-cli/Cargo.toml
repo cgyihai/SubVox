@@ -1,0 +1,18 @@
+[package]
+name = "supes-cli"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license = "GPL-3.0-or-later"
+authors = ["LINMENG"]
+description = "SUPes unified subtitle renderer, PGS encoder and converter CLI"
+
+[[bin]]
+name = "supes"
+path = "src/main.rs"
+
+[dependencies]
+supes-core = { path = "../supes-core" }
+subvox-engine = { path = "../subvox-engine" }
+
+[lints]

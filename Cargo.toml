@@ -1,0 +1,86 @@
+[workspace]
+members = [
+    ".",
+    "vendor/imagequant",
+    "crates/bdnify-core",
+    "crates/frame-source-csri",
+    "crates/supes-core",
+    "crates/subvox-engine",
+    "crates/supes-cli",
+]
+resolver = "2"
+
+[workspace.package]
+version = "1.0.0"
+edition = "2024"
+rust-version = "1.95"
+license = "GPL-3.0-or-later"
+
+[workspace.lints.rust]
+missing_debug_implementations = "warn"
+
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }
+
+[package]
+name = "subvox"
+version = "1.0.0"
+edition = "2024"
+# edition 2024 需要 1.85；if-let 链（let chains）需要 1.88
+rust-version = "1.88"
+authors = ["LINMENG"]
+description = "SubVox —— 字幕渲染（bdnify）与字幕编码（SUPes）合一的图形前端 (egui)"
+
+[lib]
+name = "subvox"
+path = "src/lib.rs"
+
+[[bin]]
+name = "subvox"
+path = "src/main.rs"
+
+[dependencies]
+supes-core = { path = "crates/supes-core" }
+subvox-engine = { path = "crates/subvox-engine" }
+bdnify-core = { path = "crates/bdnify-core" }
+frame-source-csri = { path = "crates/frame-source-csri" }
+eframe = "0.31"
+egui = "0.31"
+# 打开/保存对话框（批量选文件、选输出目录、选渲染器库）。
+# Linux 上走 XDG 桌面门户（纯 Rust，经 D-Bus 调系统的文件对话框）而不是 GTK3：
+# 编译时不需要 GTK 开发包，X11 / Wayland、GNOME / KDE 下都用各自原生的对话框。
+# Windows / macOS 不受这两个特性影响，照旧用系统对话框
+rfd = { version = "0.15", default-features = false, features = ["xdg-portal", "async-std"] }
+# BDN+XML 表头嗅探：只读 <Description>，给 SUPes 的文件列表填标题/分辨率/帧率
+quick-xml = "0.36"
+# 图片解码：窗口图标（png），以及云母背景要读的桌面壁纸（多为 jpeg，少数 bmp）。
+# 只开这三个解码器，不拉整个 image
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "bmp"] }
+# 图标：Fluent UI System Icons 的 SVG 按屏幕实际像素现场光栅化（见 src/ui/icons.rs）。
+# 图标里没有文字，不要字体与系统字体扫描
+resvg = { version = "0.47", default-features = false }
+log = "0.4"
+
+[target.'cfg(windows)'.dependencies]
+# 拿窗口句柄给 DWM：自绘标题栏的无边框窗口也要有 Win11 的圆角和投影
+# （见 src/ui/window_chrome.rs）。与 eframe 用的是同一个版本，不引入新包。
+raw-window-handle = "0.6"
+# Windows 上改用 wgpu + DX12 渲染（见 src/ui/window_chrome.rs 的 `renderer`）：
+# DXGI flip 模型交付，帧率跟随窗口所在显示器的刷新率。wgpu 版本与 eframe 用的一致，
+# 这里只是打开它的 dx12 后端
+eframe = { version = "0.31", features = ["wgpu"] }
+wgpu = { version = "24", default-features = false, features = ["dx12"] }
+
+[build-dependencies]
+# 构建依赖**不按平台区分**：build.rs 按**目标**平台决定做不做（见 build.rs），
+# 而 `[target.'cfg(windows)'.build-dependencies]` 按的是编译机——在 Linux 上交叉编译
+# Windows 版时这两个包会缺席，图标就嵌不进去。两个都是纯 Rust，编译机上多带不费事。
+# 把图标编进 exe 资源，资源管理器/任务栏才有图标
+winresource = "0.1"
+# build.rs 现场把 icon.png 打包成多尺寸 .ico（见 build.rs 的说明）
+image = { version = "0.25", default-features = false, features = ["png"] }
+
+[profile.release]
+opt-level = 2
+
+[lints]

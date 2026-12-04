@@ -1,0 +1,21 @@
+[package]
+name = "subvox-engine"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+
+[dependencies]
+anyhow = "1.0.98"
+bdnify-core = { path = "../bdnify-core" }
+frame-source-csri = { path = "../frame-source-csri" }
+supes-core = { path = "../supes-core" }
+clap = { version = "4.5.37", features = ["derive"] }
+png = "0.17.16"
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_Globalization", "Win32_System_Console", "Win32_System_SystemInformation", "Win32_Storage_FileSystem", "Win32_System_Diagnostics_Debug", "Win32_System_ProcessStatus", "Win32_System_Threading"] }
+
+[lints]
+workspace = true

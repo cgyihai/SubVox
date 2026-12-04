@@ -1,0 +1,18 @@
+[package]
+name = "frame-source-csri"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+# This crate is the renderer's FFI boundary, so it does not take the
+# workspace's `unsafe_code = "deny"` lint.
+[lints]
+
+[dependencies]
+bdnify-core = { path = "../bdnify-core" }
+libloading = "0.8.7"
+
+[target.'cfg(windows)'.dependencies]
+# Legacy code-page decoding (see src/encoding.rs). Already vendored for the CLI.
+windows-sys = { version = "0.61", features = ["Win32_Globalization"] }

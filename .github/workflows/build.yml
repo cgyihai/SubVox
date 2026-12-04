@@ -1,0 +1,249 @@
+name: Build
+
+on:
+  push:
+    branches: [main, master]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+# VSFilterMod builds its pinned FreeType/libpng subprojects statically. Keeping
+# these arguments in one place makes the plugin byte-for-byte reproducible and
+# avoids depending on whatever version a runner image happens to carry.
+env:
+  SUBPROJECT_ARGS: >-
+    --force-fallback-for=freetype2,libpng
+    -Dfreetype2:default_library=static
+    -Dlibpng:default_library=static
+    -Dfreetype2:harfbuzz=disabled
+    -Dfreetype2:brotli=disabled
+    -Dfreetype2:bzip2=disabled
+    -Dfreetype2:png=disabled
+    -Dfreetype2:zlib=internal
+    -Dfreetype2:tests=disabled
+
+jobs:
+  package:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Windows x86_64
+            os: windows-latest
+            artifact: windows-x86_64
+            rust_target: x86_64-pc-windows-msvc
+            plugin_src: build/vsfiltermod.dll
+            plugin_dst: VSFilterMod.dll
+            exe_suffix: .exe
+            archive: zip
+
+          - name: Linux x86_64
+            os: ubuntu-22.04
+            artifact: linux-x86_64
+            rust_target: x86_64-unknown-linux-gnu
+            plugin_src: build/vsfiltermod.so
+            plugin_dst: vsfiltermod.so
+            exe_suffix: ''
+            archive: tar.gz
+
+          - name: Linux aarch64
+            os: ubuntu-22.04-arm
+            artifact: linux-aarch64
+            rust_target: aarch64-unknown-linux-gnu
+            plugin_src: build/vsfiltermod.so
+            plugin_dst: vsfiltermod.so
+            exe_suffix: ''
+            archive: tar.gz
+
+          - name: macOS arm64
+            os: macos-15
+            artifact: macos-arm64
+            rust_target: aarch64-apple-darwin
+            plugin_src: build/vsfiltermod.dylib
+            plugin_dst: vsfiltermod.dylib
+            exe_suffix: ''
+            archive: zip
+            macos_target: '11.0'
+
+          - name: macOS x86_64
+            os: macos-15-intel
+            artifact: macos-x86_64
+            rust_target: x86_64-apple-darwin
+            plugin_src: build/vsfiltermod.dylib
+            plugin_dst: vsfiltermod.dylib
+            exe_suffix: ''
+            archive: zip
+            macos_target: '10.15'
+
+    env:
+      MACOSX_DEPLOYMENT_TARGET: ${{ matrix.macos_target }}
+
+    steps:
+      - name: Check out SubVox
+        uses: actions/checkout@v4
+        with:
+          path: SubVox
+
+      # The renderer is a sibling upstream project, not a git submodule: users
+      # receive it inside the package, while its release cadence stays independent.
+      - name: Check out VSFilterMod
+        uses: actions/checkout@v4
+        with:
+          repository: cgyihai/VSFilterMod
+          path: VSFilterMod
+
+      - uses: actions/setup-python@v5
+        if: runner.os != 'Linux'
+        with:
+          python-version: '3.12'
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.rust_target }}
+
+      - name: Install Meson and Ninja
+        if: runner.os != 'Linux'
+        run: python -m pip install --upgrade meson ninja
+
+      - name: Install Meson and Ninja (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          python3 -m pip install --user --upgrade meson ninja
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - name: Install Linux dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            pkg-config \
+            zlib1g-dev \
+            libfontconfig1-dev \
+            fonts-liberation \
+            fonts-dejavu-core \
+            libxcb-render0-dev \
+            libxcb-shape0-dev \
+            libxcb-xfixes0-dev \
+            libxkbcommon-dev \
+            libwayland-dev \
+            wayland-protocols
+          fc-cache -f
+
+      - name: Install macOS dependencies
+        if: runner.os == 'macOS'
+        run: brew install pkg-config
+
+      - name: Set up MSVC
+        if: runner.os == 'Windows'
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: amd64
+
+      # Keep compiling/linking under cmd on Windows: in Git Bash /usr/bin/link.exe
+      # would shadow MSVC's linker. PYTHONUTF8=0 is required by localized MSVC output.
+      - name: Build VSFilterMod (Windows)
+        if: runner.os == 'Windows'
+        shell: cmd
+        working-directory: VSFilterMod
+        env:
+          CC: cl
+          CXX: cl
+          PYTHONUTF8: '0'
+        run: >
+          meson setup build %SUBPROJECT_ARGS%
+          -Db_vscrt=static_from_buildtype
+          -Dzlib:default_library=static
+          && meson compile -C build
+
+      - name: Build VSFilterMod (Linux, macOS)
+        if: runner.os != 'Windows'
+        working-directory: VSFilterMod
+        run: |
+          meson setup build $SUBPROJECT_ARGS
+          meson compile -C build
+
+      - name: Test VSFilterMod ABI
+        working-directory: VSFilterMod
+        run: meson test -C build --print-errorlogs csri-abi
+
+      - name: Build SUPes CLI
+        working-directory: SubVox
+        run: cargo build --release --locked --target ${{ matrix.rust_target }} -p supes-cli
+
+      - name: Build SubVox GUI
+        working-directory: SubVox
+        run: cargo build --release --locked --target ${{ matrix.rust_target }} --bin subvox
+
+      - name: Smoke-test SUPes CLI
+        shell: bash
+        working-directory: SubVox
+        run: |
+          "target/${{ matrix.rust_target }}/release/supes${{ matrix.exe_suffix }}" --version
+          "target/${{ matrix.rust_target }}/release/supes${{ matrix.exe_suffix }}" render-ass --help >/dev/null
+
+      - name: Assemble package
+        shell: bash
+        run: |
+          set -euo pipefail
+          pkg="SubVox-${{ matrix.artifact }}"
+          rm -rf "$pkg" "${pkg}.zip" "${pkg}.tar.gz"
+          mkdir -p "$pkg"
+          cp "SubVox/target/${{ matrix.rust_target }}/release/supes${{ matrix.exe_suffix }}" "$pkg/"
+          cp "SubVox/target/${{ matrix.rust_target }}/release/subvox${{ matrix.exe_suffix }}" "$pkg/"
+          cp "VSFilterMod/${{ matrix.plugin_src }}" "$pkg/${{ matrix.plugin_dst }}"
+          cp SubVox/README.md "$pkg/" 2>/dev/null || true
+          cp SubVox/LICENSE "$pkg/" 2>/dev/null || true
+          cat > "$pkg/README-first.txt" <<'TXT'
+          SubVox package
+
+          - subvox / subvox.exe: graphical application
+          - supes / supes.exe: unified command-line renderer, encoder and converter
+          - VSFilterMod.dll / vsfiltermod.so / vsfiltermod.dylib: bundled renderer plugin
+
+          Keep the files in this folder together. The GUI loads the bundled
+          VSFilterMod plugin automatically; no separate renderer installation is needed.
+          TXT
+          sed -i 's/^          //' "$pkg/README-first.txt"
+          if [ "${{ matrix.archive }}" = "zip" ]; then
+            if [ "$RUNNER_OS" = "Windows" ]; then
+              (cd "$pkg" && 7z a -tzip -r "../${pkg}.zip" . >/dev/null)
+            else
+              (cd "$pkg" && zip -qr "../${pkg}.zip" .)
+            fi
+          else
+            tar -czf "${pkg}.tar.gz" "$pkg"
+          fi
+
+      - name: Upload package
+        uses: actions/upload-artifact@v4
+        with:
+          name: SubVox-${{ matrix.artifact }}
+          path: SubVox-${{ matrix.artifact }}.*
+          if-no-files-found: error
+
+  release:
+    name: Publish release
+    needs: package
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download packages
+        uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Attach packages to the GitHub release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*
+          generate_release_notes: true

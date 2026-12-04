@@ -1,0 +1,21 @@
+# Rust build output
+/target/
+**/*.rs.bk
+
+# Locally assembled portable packages (CI regenerates them)
+/dist/
+
+# Historical source archives kept locally, not part of the source tree
+/*.rar
+/*.zip
+/*.7z
+
+# Per-user application/config artifacts
+subvox.ini
+*.user
+
+# OS/editor noise
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/

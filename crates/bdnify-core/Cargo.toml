@@ -1,0 +1,14 @@
+[package]
+name = "bdnify-core"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+imagequant = { path = "../../vendor/imagequant", default-features = false, features = ["threads", "std"] }
+png = "0.17.16"
+thiserror = "2.0.12"
+
+[lints]
+workspace = true
