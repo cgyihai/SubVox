@@ -404,8 +404,8 @@ fn test_split_by_playlist() {
         eprintln!("跳过：未找到 supes 可执行文件（先构建 CLI）");
         return;
     };
-    let mpls =
-        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("testdata/bdmv/BDMV/PLAYLIST/00001.mpls");
+    let mpls = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("crates/supes-core/testdata/bdmv/BDMV/PLAYLIST/00001.mpls");
     let dir = std::env::temp_dir().join("subvox_e2e_分割");
     let _ = std::fs::remove_dir_all(&dir);
     let xml = fixture::make_bdn(&dir.join("素材"));

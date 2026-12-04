@@ -627,7 +627,8 @@ mod tests {
         };
         // SDR↔HDR 那一行的说明随选项变长，每种都量一遍
         // 分割开着、认出原盘（带播放列表下拉）时那一行最满，也量一遍
-        let disc = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("testdata/bdmv");
+        let disc = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("crates/supes-core/testdata/bdmv");
         for (tone, split) in ToneMode::ALL
             .into_iter()
             .map(|t| (t, false))
@@ -687,7 +688,8 @@ mod tests {
             }
             h
         };
-        let disc = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("testdata/bdmv");
+        let disc = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("crates/supes-core/testdata/bdmv");
         let mut app = App::default();
         let off = height(&mut app);
         app.opts.split.enabled = true;
