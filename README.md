@@ -1,47 +1,117 @@
-# SubVox / SUPes
+<div align="center">
 
-SubVox 是跨平台的蓝光字幕处理工具，把 ASS/SSA/SRT 渲染、BDN+XML / SUP / PES+MUI 编码与转换整合在同一个程序中。
+<img src="assets/icon/top.png" alt="SubVox" height="72">
 
-- **SubVox**：图形界面。直接内置渲染与编码核心，并自动加载随包附带的 VSFilterMod 插件。
-- **SUPes**：统一命令行程序。既可执行原来的 SUPes 编码/转换语法，也可执行 `render-ass` 渲染语法。
+# SubVox
 
-## 发布包内容
+**Blu-ray subtitle rendering & encoding in one toolbox — with a friendly GUI and a scriptable CLI.**
 
-| 文件 | 作用 |
-|---|---|
-| `subvox` / `subvox.exe` | 图形界面 |
-| `supes` / `supes.exe` | 统一命令行 |
-| `VSFilterMod.dll` / `vsfiltermod.so` / `vsfiltermod.dylib` | 随包附带的字幕渲染插件 |
+[![Build](https://github.com/cgyihai/SubVox/actions/workflows/build.yml/badge.svg)](https://github.com/cgyihai/SubVox/actions/workflows/build.yml)
+[![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
+[![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20Linux%20%7C%20macOS-lightgrey)](#download)
 
-请保持这些文件位于同一目录。用户不需要单独安装 VSFilterMod。
+**English** · [简体中文](README.zh-CN.md) · [日本語](README.ja.md) · [한국어](README.ko.md)
 
-## CLI 示例
+</div>
 
-```sh
-# ASS/SSA/SRT → BDN+XML（默认同时编码 SUP）
-supes render-ass input.ass -o output/movie.xml
+---
 
-# BDN+XML → SUP + PES + MUI
+## What is SubVox?
+
+SubVox turns authoring subtitles into Blu-ray-ready assets, end to end:
+
+- **Render** ASS/SSA/SRT subtitles with the real **VSFilterMod** renderer into BDN+XML + PNG bitmaps — frame-accurate, identical output on every platform — and optionally encode them further into Blu-ray PGS streams (SUP / PES + MUI).
+- **Encode & convert** between BDN+XML, SUP and PES+MUI, inspect streams, split and remux BDMV assets.
+- Use it your way: a **graphical app** (`subvox`) for interactive work, or the unified **command line** (`supes`) for batch jobs and CI pipelines.
+
+The renderer plugin is **bundled** — the cross-platform [cgyihai/VSFilterMod](https://github.com/cgyihai/VSFilterMod) is compiled and shipped inside every download. There is nothing else to install: users never hunt for a renderer DLL again.
+
+## Screenshots
+
+| Render | Settings | Donate |
+| --- | --- | --- |
+| ![Render](assets/screenshots/render.png) | ![Settings](assets/screenshots/settings.png) | ![Donate](assets/screenshots/donate.png) |
+
+## Features
+
+- **Frame-accurate rendering** — VSFilterMod rendering engine running in isolated worker processes, so parallel jobs stay fast and crash-free.
+- **Type-aware workspace** — drop in `.ass`/`.ssa`/`.srt` for rendering, or `.xml`/`.sup`/`.pes`/BDMV folders for encoding; options that don't apply stay locked, valid ones light up.
+- **Sensible defaults** — overwrite policy, scheduling and progress output are tuned out of the box; the generated command line is always visible and copyable for power users.
+- **ISO 639-2 language picker** — type or pick from the full language table (both T/B variants), localized for the UI language.
+- **Adaptive interface** — Chinese & English UI, light/dark/system themes, accent colors, Mica transparency on Windows 11, UI scaling, and a parameter panel that re-flows itself as you resize the window.
+- **Truly cross-platform** — Windows x86_64, Linux x86_64/aarch64, macOS arm64/x86_64 builds produced by CI for every release; native macOS traffic-light window controls included.
+- **One CLI for everything** — `supes` covers encoding, conversion, rendering and diffing; GUI and CLI share the exact same core, so results match bit for bit.
+
+## Download
+
+Grab the latest package for your platform from [**Releases**](https://github.com/cgyihai/SubVox/releases). Each archive contains:
+
+```
+subvox(.exe)        the graphical application
+supes(.exe)         the unified command-line tool
+VSFilterMod.*       the bundled renderer plugin — keep it next to the executables
+```
+
+Unpack and run — no installation, no extra dependencies.
+
+## Using the GUI
+
+1. **Add subtitles** — double-click the file list, or drag `.ass`/`.ssa`/`.srt` files (or whole folders) onto the window for rendering; drop `.xml`/`.sup`/`.pes` or a Blu-ray folder for encoding. Files are routed to the right page automatically.
+2. **Tune parameters** — resolution, frame rate, language code, bitmap mode, PNG format, PGS targets and color space are one click each; everything else uses battle-tested defaults.
+3. **Start** — watch progress and logs live, queue more files while jobs run, and copy the exact command line if you want to reproduce a job in a terminal.
+
+## Using the CLI
+
+```bash
+# Render ASS/SSA/SRT subtitles to BDN+XML (+ optional PGS streams)
+supes render-ass movie.ass
+
+# Encode / convert BDN+XML, SUP, PES+MUI (classic SUPes syntax)
 supes -i movie.xml -o movie
+supes encode -i movie.xml -o movie   # explicit alias, same thing
 
-# SUP → PES + MUI（原样转封装）
-supes -i movie.sup -o movie --to pes
-
-# 显式 encode 写法与省略 encode 的原 SUPes 写法等价
-supes encode -i movie.xml -o movie
+# Compare two BDN+XML projects
+supes bdn-diff left.xml right.xml
 ```
 
-完整参数：
+Every subcommand documents itself — `supes render-ass --help`, `supes encode --help` — and the GUI shows the full reference under *Settings → Parameters*.
 
-```sh
-supes --help
-supes render-ass --help
+## Building from source
+
+You need a stable Rust toolchain, plus Python + Meson + Ninja for the renderer plugin.
+
+```bash
+git clone https://github.com/cgyihai/SubVox.git
+cd SubVox
+cargo build --release          # GUI: target/release/subvox · CLI: target/release/supes
+cargo test --workspace
 ```
 
-## 平台
+The VSFilterMod plugin is a sibling project; for a complete bundle, build [cgyihai/VSFilterMod](https://github.com/cgyihai/VSFilterMod) and place the resulting `VSFilterMod.dll` / `vsfiltermod.so` / `vsfiltermod.dylib` next to the executables. The [CI workflow](.github/workflows/build.yml) does exactly this for all five platforms — read it as the reference recipe.
 
-GitHub Actions 会为 Windows x86_64、Linux x86_64/aarch64、macOS arm64/x86_64 构建发布包。渲染插件来自 [cgyihai/VSFilterMod](https://github.com/cgyihai/VSFilterMod)，在每个平台上同步编译并打包。
+Dependencies are pulled in by Cargo at build time (including [libimagequant](https://github.com/ImageOptim/libimagequant), pinned by commit); the repository itself carries no vendored copies of third-party libraries.
 
-## 许可
+## License
 
-GNU GPL v3 或更新版本。见 [LICENSE](LICENSE)。
+SubVox is free software, licensed under the [GNU General Public License v3.0](LICENSE) (or, at your option, any later version).
+
+In plain terms:
+
+- **Use it, study it, share it, modify it** — freely.
+- **Share alike** — if you distribute SubVox or a derivative work, you must publish your source code under the same license. Open source stays open source.
+- **Commercial use** — commercial use under the GPL is fine as long as you comply with it. If you want to use SubVox in a **proprietary** product or otherwise outside the GPL's terms, please contact the author for a commercial license — open an issue or reach out via the [GitHub repository](https://github.com/cgyihai/SubVox). We're friendly, ask away.
+
+SubVox bundles [VSFilterMod](https://github.com/cgyihai/VSFilterMod) and builds upon [libimagequant](https://github.com/ImageOptim/libimagequant); each remains under its own license. Fluent UI System Icons are used under the MIT license.
+
+## Support the project
+
+SubVox is developed in the open, in the author's spare time. If it saves you hours of subtitle work, consider buying the author a coffee — every cup is genuinely appreciated and keeps the commits coming. Thank you! ❤
+
+| Alipay | WeChat |
+| --- | --- |
+| <img src="assets/Donate/alipay.jpg" alt="Alipay" width="240"> | <img src="assets/Donate/weixin.jpg" alt="WeChat" width="240"> |
+
+## Acknowledgments
+
+- [VSFilterMod](https://github.com/cgyihai/VSFilterMod) — the cross-platform subtitle renderer at the heart of SubVox.
+- The authors of xy-VSFilter, libass, libimagequant, egui and the Rust ecosystem — standing on the shoulders of giants.
