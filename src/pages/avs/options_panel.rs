@@ -33,18 +33,22 @@ pub fn show(app: &mut App, ui: &mut Ui) {
         ui.add_space(6.0);
 
         ui.add_enabled_ui(!app.is_running(), |ui| {
-            ui.columns(3, |cols| {
-                column(&mut cols[0], "col-a", |ui| {
+            // `ui.columns` 会把三列平均摊满整行，高级项移除后就变成列间一大段
+            // 空白。改成按内容自然宽度排布，列间只留固定间距，右侧剩余空间空着。
+            ui.horizontal_top(|ui| {
+                column(ui, "col-a", |ui| {
                     video_format(app, ui);
                     frame_rate(app, ui);
                     language(app, ui);
                     track_title(app, ui);
                 });
-                column(&mut cols[1], "col-b", |ui| {
+                ui.add_space(28.0);
+                column(ui, "col-b", |ui| {
                     image_mode(app, ui);
                     png_format(app, ui);
                 });
-                column(&mut cols[2], "col-c", |ui| {
+                ui.add_space(28.0);
+                column(ui, "col-c", |ui| {
                     pgs_target(app, ui);
                     pgs_matrix(app, ui);
                 });
