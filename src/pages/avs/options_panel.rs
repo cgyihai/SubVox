@@ -620,6 +620,11 @@ common languages come first, followed by the complete table, and typing filters 
     };
     icons::chevron_down(ui.painter(), chevron, chevron_color);
 
+    // 菜单不能贴着屏幕底缘：按触发框以下实际剩余空间收缩，并至少留出 24 点
+    // 的视觉边距。空间不足时仍保留一个可滚动的小列表，而不是直接弹出屏幕外。
+    let menu_max_height =
+        (ui.ctx().screen_rect().bottom() - row.rect.bottom() - 24.0).clamp(96.0, 300.0);
+
     egui::popup_below_widget(
         ui,
         popup_id,
@@ -633,7 +638,7 @@ common languages come first, followed by the complete table, and typing filters 
             let (mainstream, rest) = menu_groups(&typed, &language_menu_tr);
             egui::ScrollArea::vertical()
                 .id_salt("bd_language_menu")
-                .max_height(330.0)
+                .max_height(menu_max_height)
                 .auto_shrink([false, true])
                 .show(ui, |ui| {
                     let separate = !mainstream.is_empty() && !rest.is_empty();
