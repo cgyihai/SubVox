@@ -57,10 +57,10 @@ pub const BASE_WINDOW: [f32; 2] = [
 
 /// 窗口图标（标题栏左上角、任务栏预览）。
 ///
-/// 读的是 `icon/icon.png`，和 `build.rs` 打进 Windows 资源段的那份**同一个来源**。
+/// 读的是 `assets/icon/icon.png`，和 `build.rs` 打进 Windows 资源段的那份**同一个来源**。
 /// 图标在编译期就随二进制走——只拷了 exe 也有图标。
 fn app_icon() -> egui::IconData {
-    let bytes = include_bytes!("../icon/icon.png");
+    let bytes = include_bytes!("../assets/icon/icon.png");
     match image::load_from_memory_with_format(bytes, image::ImageFormat::Png) {
         Ok(img) => {
             let rgba = img.to_rgba8();

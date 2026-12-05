@@ -662,14 +662,14 @@ fn donate_modal(ctx: &egui::Context) {
                 donate_qr(
                     ui,
                     "alipay",
-                    include_bytes!("../../Donate/alipay.jpg"),
+                    include_bytes!("../../assets/Donate/alipay.jpg"),
                     t("支付宝", "Alipay"),
                 );
                 ui.add_space(12.0);
                 donate_qr(
                     ui,
                     "weixin",
-                    include_bytes!("../../Donate/weixin.jpg"),
+                    include_bytes!("../../assets/Donate/weixin.jpg"),
                     t("微信", "WeChat"),
                 );
             });

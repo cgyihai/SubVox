@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! 把 `icon/icon.png` 打包成 Windows 图标资源，编进可执行文件。
+//! 把 `assets/icon/icon.png` 打包成 Windows 图标资源，编进可执行文件。
 //!
 //! 管的是**程序自身**的图标：资源管理器里的文件图标、任务栏图标、Alt+Tab 里的
 //! 图标。窗口左上角那个图标是另一回事，由运行时的 `ViewportBuilder::with_icon`
@@ -9,7 +9,7 @@
 //!
 //! 因为提交的 .ico 会过期，而且过期得悄无声息。这个项目已经踩过两次：改了图，
 //! 编译也过了，资源管理器里还是旧图标——一次是 .ico 忘了重新生成，一次是被一份
-//! 旧文件覆盖回去。**图只有一个来源：`icon/icon.png`。** .ico 是构建产物，放在
+//! 旧文件覆盖回去。**图只有一个来源：`assets/icon/icon.png`。** .ico 是构建产物，放在
 //! `OUT_DIR` 里，永远和 PNG 同步。
 //!
 //! ## 为什么要自己拼 .ico
@@ -34,7 +34,7 @@ const PNG_FROM: u32 = 128;
 
 fn main() {
     // 图换了要重新打包，否则改了 PNG 也看不到变化
-    println!("cargo:rerun-if-changed=icon/icon.png");
+    println!("cargo:rerun-if-changed=assets/icon/icon.png");
 
     // 按**目标**平台判断，不能用 `#[cfg(windows)]`：build.rs 是在**编译机**上跑的，
     // `cfg(windows)` 问的是编译机。在 Windows 上交叉编译 Linux / macOS 版时它照样为真，
@@ -47,10 +47,10 @@ fn main() {
     }
 
     let manifest = PathBuf::from(std::env::var_os("CARGO_MANIFEST_DIR").unwrap());
-    let png = manifest.join("icon/icon.png");
+    let png = manifest.join("assets/icon/icon.png");
     if !png.exists() {
         // 缺图标不该让编译失败——换台机器只拿了源码也要能构建
-        println!("cargo:warning=未找到 icon/icon.png，可执行文件将没有图标");
+        println!("cargo:warning=未找到 assets/icon/icon.png，可执行文件将没有图标");
         return;
     }
     let out = PathBuf::from(std::env::var_os("OUT_DIR").unwrap()).join("icon.ico");

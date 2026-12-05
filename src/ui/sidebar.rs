@@ -71,7 +71,7 @@ fn label_alpha(width: f32) -> f32 {
     ((width - 108.0) / 50.0).clamp(0.0, 1.0)
 }
 
-/// 顶部品牌：`icon/top.png` + 粗体的程序名。整块也是窗口的拖动区。
+/// 顶部品牌：`assets/icon/top.png` + 粗体的程序名。整块也是窗口的拖动区。
 fn brand(ui: &mut Ui, alpha: f32) {
     let top = if chrome::IS_MAC {
         // 原生红绿灯在左上角，品牌让到它下面
@@ -95,7 +95,7 @@ fn brand(ui: &mut Ui, alpha: f32) {
     }
 }
 
-/// 画品牌图标（`icon/top.png`，按原图宽高比缩到 `height` 点高），返回它的右边缘。
+/// 画品牌图标（`assets/icon/top.png`，按原图宽高比缩到 `height` 点高），返回它的右边缘。
 ///
 /// **按屏幕的实际像素现做一张**，而不是做一张大图让显卡去缩：显卡缩放是双线性的，
 /// 缩小一半以上就发糊。这里按 `height × 缩放倍率` 算出真实像素高，在 CPU 上用
@@ -141,7 +141,7 @@ fn brand_icon(ui: &mut Ui, center: Pos2, height: f32) -> f32 {
 /// 把 `top.png` 缩到 `h_px` 像素高（预乘 alpha 下做 Lanczos，再还原）。
 fn brand_image(h_px: u32) -> Option<egui::ColorImage> {
     let src = image::load_from_memory_with_format(
-        include_bytes!("../../icon/top.png"),
+        include_bytes!("../../assets/icon/top.png"),
         image::ImageFormat::Png,
     )
     .ok()?

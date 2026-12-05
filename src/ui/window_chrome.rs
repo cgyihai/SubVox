@@ -577,7 +577,7 @@ mod move_hook {
 }
 
 /// 应用图标原图：与窗口 / 任务栏图标同一份，编译进程序。
-const ICON: &[u8] = include_bytes!("../../icon/icon.png");
+const ICON: &[u8] = include_bytes!("../../assets/icon/icon.png");
 
 /// 缩到 `px` 见方的图标（给自绘标题栏用）。
 ///

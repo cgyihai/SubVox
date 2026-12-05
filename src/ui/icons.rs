@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! 图标：Microsoft Fluent UI System Icons（MIT 许可，见 `icons/fluent/LICENSE`）。
+//! 图标：Microsoft Fluent UI System Icons（MIT 许可，见 `assets/icon/fluent/LICENSE`）。
 //!
-//! 全部 SVG 拷在源码目录 `icons/fluent/` 下，用 `include_bytes!` 编进程序——运行时
+//! 全部 SVG 拷在源码目录 `assets/icon/fluent/` 下，用 `include_bytes!` 编进程序——运行时
 //! 不找任何文件，只拷 exe 也有图标。
 //!
 //! ## 清晰度
@@ -51,7 +51,7 @@ pub enum Svg {
 
 macro_rules! fluent {
     ($file:literal) => {
-        include_bytes!(concat!("../../icons/fluent/", $file))
+        include_bytes!(concat!("../../assets/icon/fluent/", $file))
     };
 }
 
