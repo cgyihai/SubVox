@@ -28,9 +28,9 @@ SubVox 把字幕成品变成蓝光制作可用的素材，一条龙完成：
 
 ## 软件截图
 
-| 字幕渲染 | 设置 | 捐赠 |
+| 字幕渲染 | 字幕编码 | 设置 |
 | --- | --- | --- |
-| ![渲染页](assets/screenshots/render.png) | ![设置页](assets/screenshots/settings.png) | ![捐赠](assets/screenshots/donate.png) |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/CN04.jpg"><img src="assets/screenshots/CN01.jpg" alt="字幕渲染"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/CN05.jpg"><img src="assets/screenshots/CN02.jpg" alt="字幕编码"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/CN06.jpg"><img src="assets/screenshots/CN03.jpg" alt="设置"></picture> |
 
 ## 功能特性
 

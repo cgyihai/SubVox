@@ -28,9 +28,9 @@ The renderer plugin is **bundled** — the cross-platform [cgyihai/VSFilterMod](
 
 ## Screenshots
 
-| Render | Settings | Donate |
+| Render | Encode | Settings |
 | --- | --- | --- |
-| ![Render](assets/screenshots/render.png) | ![Settings](assets/screenshots/settings.png) | ![Donate](assets/screenshots/donate.png) |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/EN04.jpg"><img src="assets/screenshots/EN01.jpg" alt="Render"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/EN05.jpg"><img src="assets/screenshots/EN02.jpg" alt="Encode"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/EN06.jpg"><img src="assets/screenshots/EN03.jpg" alt="Settings"></picture> |
 
 ## Features
 

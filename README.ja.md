@@ -28,9 +28,9 @@ SubVox は字幕制作から Blu-ray 用アセット出力までを一気通貫�
 
 ## スクリーンショット
 
-| レンダリング | 設定 | 寄付 |
+| レンダリング | エンコード | 設定 |
 | --- | --- | --- |
-| ![レンダリング](assets/screenshots/render.png) | ![設定](assets/screenshots/settings.png) | ![寄付](assets/screenshots/donate.png) |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/EN04.jpg"><img src="assets/screenshots/EN01.jpg" alt="Render"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/EN05.jpg"><img src="assets/screenshots/EN02.jpg" alt="Encode"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/EN06.jpg"><img src="assets/screenshots/EN03.jpg" alt="Settings"></picture> |
 
 ## 主な機能
 

@@ -28,9 +28,9 @@ SubVox는 자막 제작부터 블루레이용 에셋 출력까지 한 번에 처
 
 ## 스크린샷
 
-| 렌더링 | 설정 | 후원 |
+| 렌더링 | 인코딩 | 설정 |
 | --- | --- | --- |
-| ![렌더링](assets/screenshots/render.png) | ![설정](assets/screenshots/settings.png) | ![후원](assets/screenshots/donate.png) |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/EN04.jpg"><img src="assets/screenshots/EN01.jpg" alt="Render"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/EN05.jpg"><img src="assets/screenshots/EN02.jpg" alt="Encode"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/EN06.jpg"><img src="assets/screenshots/EN03.jpg" alt="Settings"></picture> |
 
 ## 주요 기능
 
