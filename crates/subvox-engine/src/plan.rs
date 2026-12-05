@@ -679,15 +679,16 @@ mod tests {
     use super::*;
 
     const NTSC: fn() -> FrameRate = || FrameRate::new(24_000, 1_001, 24);
+    static NEXT_TEMP_FILE: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 
     fn write_subtitle(extension: &str, body: &str) -> std::path::PathBuf {
+        // Windows 的系统时钟粒度远大于并发测试创建文件的速度；只用时间戳时两个
+        // 线程会拿到同一个临时文件名，进而读到彼此的字幕内容。进程内单调序号
+        // 才是不依赖时钟分辨率的唯一性来源。
+        let serial = NEXT_TEMP_FILE.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         let path = std::env::temp_dir().join(format!(
-            "bdnify-plan-{}-{:?}.{extension}",
-            std::process::id(),
-            std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)
-                .unwrap()
-                .as_nanos()
+            "bdnify-plan-{}-{serial}.{extension}",
+            std::process::id()
         ));
         std::fs::write(&path, body).unwrap();
         path
