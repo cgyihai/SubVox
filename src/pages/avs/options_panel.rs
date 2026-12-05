@@ -33,28 +33,7 @@ pub fn show(app: &mut App, ui: &mut Ui) {
         ui.add_space(6.0);
 
         ui.add_enabled_ui(!app.is_running(), |ui| {
-            // 自适应流式排列：每项是「标签 + 控件」一个整体，按阅读顺序依次
-            // 排开。全屏够宽时八项都在同一行；窗口拖窄放不下时按项整体换行成
-            // 两行三行。不能把几项再套进多行网格里分组——多层网格块在换行布局
-            // 里按逐块累加的高度居中，排出来是阶梯状。
-            ui.horizontal_wrapped(|ui| {
-                ui.spacing_mut().item_spacing = egui::vec2(28.0, 8.0);
-                for body in [
-                    video_format as fn(&mut App, &mut Ui),
-                    frame_rate,
-                    image_mode,
-                    png_format,
-                    pgs_target,
-                    pgs_matrix,
-                    language,
-                    track_title,
-                ] {
-                    ui.horizontal(|ui| {
-                        ui.spacing_mut().item_spacing.x = 8.0;
-                        body(app, ui);
-                    });
-                }
-            });
+            flow_fields(app, ui);
             ui.add_space(6.0);
             // 产物去哪、命令长什么样，是同一个问题的两半，挨着放
             output_root(app, ui);
@@ -75,6 +54,132 @@ pub fn show(app: &mut App, ui: &mut Ui) {
             }
         }
     });
+}
+
+/// 组与组之间的横向间距。
+const GROUP_GAP: f32 = 28.0;
+/// 标签与控件之间的间距。
+const LABEL_GAP: f32 = 8.0;
+
+/// 一项参数的静态描述。流式排列要**先**知道每项多宽才能决定在哪里换行，
+/// 标签文案因此只在这里写一次，渲染时原样传给各 field 函数，两处不会不一致。
+struct Field {
+    zh: &'static str,
+    en: &'static str,
+    control_w: fn(&Ui) -> f32,
+    render: fn(&mut App, &mut Ui, &str),
+}
+
+const FIELDS: [Field; 8] = [
+    Field {
+        zh: "分辨率",
+        en: "Video",
+        control_w: combo_width,
+        render: video_format,
+    },
+    Field {
+        zh: "帧率",
+        en: "FPS",
+        control_w: combo_width,
+        render: frame_rate,
+    },
+    Field {
+        zh: "位图模式",
+        en: "Bitmap",
+        control_w: combo_width,
+        render: image_mode,
+    },
+    Field {
+        zh: "PNG 格式",
+        en: "PNG",
+        control_w: combo_width,
+        render: png_format,
+    },
+    Field {
+        zh: "蓝光流",
+        en: "PGS",
+        control_w: pgs_column_width,
+        render: pgs_target,
+    },
+    Field {
+        zh: "色彩空间",
+        en: "Color space",
+        control_w: pgs_column_width,
+        render: pgs_matrix,
+    },
+    Field {
+        zh: "语言代码",
+        en: "Language",
+        control_w: combo_width,
+        render: language,
+    },
+    Field {
+        zh: "字幕标题",
+        en: "Title",
+        control_w: combo_width,
+        render: track_title,
+    },
+];
+
+/// 一组「标签 + 控件」的渲染宽度：标签按当前界面语言的实际字形宽度量，
+/// 控件宽由各项自己报（蓝光流两项比 [`FIELD_W`] 宽）。
+fn group_width(ui: &Ui, field: &Field) -> f32 {
+    let galley = egui::WidgetText::from(t(field.zh, field.en)).into_galley(
+        ui,
+        Some(egui::TextWrapMode::Extend),
+        f32::INFINITY,
+        egui::TextStyle::Body,
+    );
+    galley.size().x + LABEL_GAP + (field.control_w)(ui)
+}
+
+/// 自适应流式排列：先量出每组宽度，按当前可用宽度贪心分行，再逐行渲染。
+/// 全屏够宽时八组都在同一行；窗口拖窄后放不下的组整体落到下一行，绝不会
+/// 溢出裁切。
+///
+/// 不直接用 `horizontal_wrapped`：嵌套的横向子布局在换行布局里上报的尺寸
+/// 不可靠，子块既不换行还按累加高度居中（排出来是阶梯状）。分行这件事
+/// 自己算，渲染就全是没有换行歧义的普通横向布局。
+fn flow_fields(app: &mut App, ui: &mut Ui) {
+    let widths: Vec<f32> = FIELDS.iter().map(|f| group_width(ui, f)).collect();
+    let rows = pack_rows(&widths, ui.available_width());
+    for (r, row) in rows.iter().enumerate() {
+        if r > 0 {
+            ui.add_space(2.0);
+        }
+        ui.horizontal(|ui| {
+            for (k, &i) in row.iter().enumerate() {
+                if k > 0 {
+                    ui.add_space(GROUP_GAP - ui.spacing().item_spacing.x);
+                }
+                let field = &FIELDS[i];
+                let lbl = t(field.zh, field.en);
+                (field.render)(app, ui, lbl);
+            }
+        });
+    }
+}
+
+/// 贪心分行：依次把每组放进当前行，连同组间距超出 `avail` 就开新行。
+/// 一组自己就比 `avail` 宽时独占一行（渲染时控件宽度逻辑会再收缩）。
+fn pack_rows(widths: &[f32], avail: f32) -> Vec<Vec<usize>> {
+    let mut rows: Vec<Vec<usize>> = vec![Vec::new()];
+    let mut x = 0.0;
+    for (i, &w) in widths.iter().enumerate() {
+        let row_empty = rows.last().map_or(true, Vec::is_empty);
+        let need = if row_empty { w } else { GROUP_GAP + w };
+        if !row_empty && x + need > avail {
+            rows.push(Vec::new());
+            x = 0.0;
+        }
+        rows.last_mut().expect("row just pushed").push(i);
+        x += if rows.last().map_or(0, Vec::len) == 1 {
+            w
+        } else {
+            need
+        };
+    }
+    rows
 }
 
 /// 标签 + 悬停说明。返回同一段说明，调用方再挂到控件本身上——鼠标停在下拉框、
@@ -115,10 +220,10 @@ fn natural_combo_width(ui: &Ui, text: &'static str) -> f32 {
     galley.size().x + spacing.icon_spacing + spacing.icon_width + 2.0 * spacing.button_padding.x
 }
 
-fn video_format(app: &mut App, ui: &mut Ui) {
+fn video_format(app: &mut App, ui: &mut Ui, lbl: &str) {
     let hint = label(
         ui,
-        t("分辨率", "Video"),
+        lbl,
         "-v, --video-format",
         t(
             "同时决定渲染画布尺寸。ASS 的 PlayRes 只是创作坐标系，VSFilterMod 会把它缩放到这个画布上。",
@@ -145,10 +250,10 @@ fn video_format(app: &mut App, ui: &mut Ui) {
         .on_hover_text(&hint);
 }
 
-fn frame_rate(app: &mut App, ui: &mut Ui) {
+fn frame_rate(app: &mut App, ui: &mut Ui, lbl: &str) {
     let hint = label(
         ui,
-        t("帧率", "FPS"),
+        lbl,
         "-f, --fps",
         t(
             "常用帧率直接选；选「自定义」可填任意分数或小数，如 24000/1001。",
@@ -192,10 +297,10 @@ fn frame_rate(app: &mut App, ui: &mut Ui) {
     });
 }
 
-fn image_mode(app: &mut App, ui: &mut Ui) {
+fn image_mode(app: &mut App, ui: &mut Ui, lbl: &str) {
     let hint = label(
         ui,
-        t("位图模式", "Bitmap"),
+        lbl,
         "--image-mode",
         t(
             "一帧画面怎么变成 BDN 图元。",
@@ -216,10 +321,10 @@ fn image_mode(app: &mut App, ui: &mut Ui) {
         .on_hover_text(&hint);
 }
 
-fn png_format(app: &mut App, ui: &mut Ui) {
+fn png_format(app: &mut App, ui: &mut Ui, lbl: &str) {
     let hint = label(
         ui,
-        t("PNG 格式", "PNG"),
+        lbl,
         "-p, --palette",
         t(
             "索引图是蓝光制作期望的形态，文件也小；RGBA 不做量化。",
@@ -246,10 +351,10 @@ fn png_format(app: &mut App, ui: &mut Ui) {
         .on_hover_text(&hint);
 }
 
-fn pgs_target(app: &mut App, ui: &mut Ui) {
+fn pgs_target(app: &mut App, ui: &mut Ui, lbl: &str) {
     let hint = label(
         ui,
-        t("蓝光流", "PGS"),
+        lbl,
         "--pgs",
         t(
             "在 BDN XML + PNG 之外还要编码哪些蓝光流。\n\
@@ -272,10 +377,10 @@ fn pgs_target(app: &mut App, ui: &mut Ui) {
         .on_hover_text(&hint);
 }
 
-fn pgs_matrix(app: &mut App, ui: &mut Ui) {
+fn pgs_matrix(app: &mut App, ui: &mut Ui, lbl: &str) {
     let hint = label(
         ui,
-        t("色彩空间", "Color space"),
+        lbl,
         "--pgs-matrix",
         t(
             "Y′CbCr 转换矩阵，同时写进 BDN <Format colorSpace>。\n\
@@ -421,10 +526,10 @@ fn output_root(app: &mut App, ui: &mut Ui) {
     });
 }
 
-fn language(app: &mut App, ui: &mut Ui) {
+fn language(app: &mut App, ui: &mut Ui, lbl: &str) {
     let hint = label(
         ui,
-        t("语言代码", "Language"),
+        lbl,
         "-l, --language",
         t(
             "写进 BDN 的 ISO 639-2 三字母语言码。可直接输入，也可从下拉表里选；
@@ -605,10 +710,10 @@ fn language_menu_tr(key: &str) -> String {
     .to_string()
 }
 
-fn track_title(app: &mut App, ui: &mut Ui) {
+fn track_title(app: &mut App, ui: &mut Ui, lbl: &str) {
     let hint = label(
         ui,
-        t("字幕标题", "Title"),
+        lbl,
         "-n, --name",
         t(
             "写进 BDN 的 <Name Title>，Scenarist 拿它当导入素材名。\n留空＝用输出文件名。",
@@ -623,4 +728,49 @@ fn track_title(app: &mut App, ui: &mut Ui) {
             .hint_text(t("默认＝文件名", "file name")),
     )
     .on_hover_text(&hint);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::pack_rows;
+
+    /// 八组全放得下时就是一行——全屏的样子。
+    #[test]
+    fn test_pack_rows_single_row_when_everything_fits() {
+        let widths = [200.0; 8];
+        let rows = pack_rows(&widths, 8.0 * 200.0 + 7.0 * 28.0);
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0].len(), 8);
+    }
+
+    /// 差一点也不行：放不下就整体落到下一行，组永远不拆开。
+    #[test]
+    fn test_pack_rows_wraps_whole_groups() {
+        let widths = [200.0; 8];
+        // 只够五组 + 间距，第六组起必须换行
+        let avail = 5.0 * 200.0 + 4.0 * 28.0;
+        let rows = pack_rows(&widths, avail);
+        assert_eq!(rows.len(), 2);
+        assert_eq!(rows[0].len(), 5);
+        assert_eq!(rows[1], vec![5, 6, 7]);
+        // 再窄：一行两组，八组共四行
+        let rows = pack_rows(&widths, 2.0 * 200.0 + 28.0);
+        assert_eq!(rows.len(), 4);
+        assert_eq!(rows[0], vec![0, 1]);
+        assert_eq!(rows[3], vec![6, 7]);
+    }
+
+    /// 一组自己比行还宽时独占一行，不能死循环也不能消失。
+    #[test]
+    fn test_pack_rows_oversize_group_gets_own_row() {
+        let rows = pack_rows(&[100.0, 500.0, 100.0], 300.0);
+        assert_eq!(rows, vec![vec![0], vec![1], vec![2]]);
+    }
+
+    /// 边界：恰好放得下不换行。
+    #[test]
+    fn test_pack_rows_exact_fit_does_not_wrap() {
+        let rows = pack_rows(&[100.0, 100.0], 100.0 + 28.0 + 100.0);
+        assert_eq!(rows.len(), 1);
+    }
 }
