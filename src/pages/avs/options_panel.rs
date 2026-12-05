@@ -107,6 +107,28 @@ fn combo_width(ui: &Ui) -> f32 {
     FIELD_W.min((ui.available_width() - 4.0).max(90.0))
 }
 
+/// egui 的 `ComboBox::width` 是**最小**宽度：选中文字更长时按钮会继续变宽。
+/// 「蓝光流」最长的选项天然超过 [`FIELD_W`]，同一列下面两项如果只给 `FIELD_W`
+/// 就会短一截。这里按蓝光流所有选项里最宽的一项算出同一列的统一外宽。
+fn pgs_column_width(ui: &Ui) -> f32 {
+    PgsTarget::ALL
+        .iter()
+        .map(|target| natural_combo_width(ui, target.label()))
+        .fold(combo_width(ui), f32::max)
+}
+
+/// 与 egui ComboBox 的内部尺寸算法一致：文字 + 图标间距 + 图标 + 两侧按钮内边距。
+fn natural_combo_width(ui: &Ui, text: &'static str) -> f32 {
+    let galley = egui::WidgetText::from(text).into_galley(
+        ui,
+        Some(egui::TextWrapMode::Extend),
+        f32::INFINITY,
+        egui::TextStyle::Button,
+    );
+    let spacing = ui.spacing();
+    galley.size().x + spacing.icon_spacing + spacing.icon_width + 2.0 * spacing.button_padding.x
+}
+
 fn video_format(app: &mut App, ui: &mut Ui) {
     let hint = label(
         ui,
@@ -254,7 +276,7 @@ fn pgs_target(app: &mut App, ui: &mut Ui) {
              BDN XML + PNG is always written first, whatever you pick here.",
         ),
     );
-    let width = combo_width(ui);
+    let width = pgs_column_width(ui);
     ComboBox::from_id_salt("pgs")
         .width(width)
         .selected_text(app.options.pgs.label())
@@ -280,7 +302,7 @@ fn pgs_matrix(app: &mut App, ui: &mut Ui) {
             "Y'CbCr conversion matrix, also written as the BDN <Format colorSpace> attribute.\nAuto: chosen from canvas height (≤576→601, ≤1080→709, taller→2020).",
         ),
     );
-    let width = combo_width(ui);
+    let width = pgs_column_width(ui);
     ComboBox::from_id_salt("pgs-matrix")
         .width(width)
         .selected_text(app.options.pgs_matrix.label())
@@ -362,7 +384,7 @@ fn overwrite(app: &mut App, ui: &mut Ui) {
             "With Keep & fail, an existing output of the same name makes the job fail.",
         ),
     );
-    let width = combo_width(ui);
+    let width = pgs_column_width(ui);
     ComboBox::from_id_salt("overwrite")
         .width(width)
         .selected_text(if app.options.overwrite {
