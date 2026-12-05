@@ -11,7 +11,7 @@ description = "SUPes core library: BDN+XML / SUP / PES+MUI encoding and conversi
 clap = { version = "4.5", features = ["derive"] }
 image = { version = "0.25", default-features = false, features = ["png"] }
 png = "0.17"
-imagequant = { path = "../../vendor/imagequant", default-features = false, features = ["threads", "std"] }
+imagequant = { git = "https://github.com/ImageOptim/libimagequant", rev = "9388d26902c53854c4f666dc3f07db6504b16924", default-features = false, features = ["threads", "std"] }
 rgb = "0.8"
 quick-xml = "0.36"
 anyhow = "1.0"

@@ -6,7 +6,7 @@ rust-version.workspace = true
 license.workspace = true
 
 [dependencies]
-imagequant = { path = "../../vendor/imagequant", default-features = false, features = ["threads", "std"] }
+imagequant = { git = "https://github.com/ImageOptim/libimagequant", rev = "9388d26902c53854c4f666dc3f07db6504b16924", default-features = false, features = ["threads", "std"] }
 png = "0.17.16"
 thiserror = "2.0.12"
 

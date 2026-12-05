@@ -1755,9 +1755,9 @@ dependencies = [
 [[package]]
 name = "imagequant"
 version = "4.5.0"
+source = "git+https://github.com/ImageOptim/libimagequant?rev=9388d26902c53854c4f666dc3f07db6504b16924#9388d26902c53854c4f666dc3f07db6504b16924"
 dependencies = [
  "arrayvec",
- "hashbrown 0.15.5",
  "rayon",
  "rgb",
  "thread_local",

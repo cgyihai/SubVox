@@ -1,7 +1,6 @@
 [workspace]
 members = [
     ".",
-    "vendor/imagequant",
     "crates/bdnify-core",
     "crates/frame-source-csri",
     "crates/supes-core",
