@@ -180,6 +180,20 @@ pub fn show(app: &mut App, ui: &mut Ui) {
                         crate::AUTHOR
                     ),
                     |ui| {
+                        // 后台检查到有新版本时才出现更新按钮；平时只有版本号。
+                        if let Some((version, url)) = crate::update::available() {
+                            let label = subvox::tr!(
+                                "下载更新 v{}",
+                                "Get v{}",
+                                version.as_str()
+                            );
+                            if link(ui, &label) {
+                                crate::update::open_url(&url);
+                            }
+                            ui.label(
+                                RichText::new("·").color(theme::muted(ui.visuals())),
+                            );
+                        }
                         ui.label(
                             RichText::new(subvox::tr!(
                                 "版本 {}",

@@ -10,7 +10,7 @@ members = [
 resolver = "2"
 
 [workspace.package]
-version = "1.0.0"
+version = "1.1.0"
 edition = "2024"
 rust-version = "1.95"
 license = "GPL-3.0-or-later"
@@ -23,7 +23,7 @@ all = { level = "warn", priority = -1 }
 
 [package]
 name = "subvox"
-version = "1.0.0"
+version = "1.1.0"
 edition = "2024"
 # edition 2024 需要 1.85；if-let 链（let chains）需要 1.88
 rust-version = "1.88"
@@ -59,6 +59,9 @@ image = { version = "0.25", default-features = false, features = ["png", "jpeg",
 # 图标里没有文字，不要字体与系统字体扫描
 resvg = { version = "0.47", default-features = false }
 log = "0.4"
+# 后台检查 GitHub 更新（仅 releases/latest 一个请求，阻塞式在独立线程里最简单可靠）
+ureq = { version = "2.12", default-features = false, features = ["tls", "json"] }
+serde = { version = "1", features = ["derive"] }
 
 [target.'cfg(windows)'.dependencies]
 # 拿窗口句柄给 DWM：自绘标题栏的无边框窗口也要有 Win11 的圆角和投影

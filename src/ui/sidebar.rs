@@ -279,6 +279,13 @@ fn nav_item(app: &mut App, ui: &mut Ui, page: Page, alpha: f32, selected_rect: &
     };
     icons::paint_transformed(ui.painter(), icon, svg, fg, 1.0, angle);
 
+    // 发现新版本：设置齿轮右上角加黄点（设置页从不 busy，与绿点不冲突）。
+    // 黄点仅作提醒，细节在设置页「关于」里。
+    if page == Page::Settings && crate::update::available().is_some() {
+        ui.painter()
+            .circle_filled(icon.right_top() + vec2(2.0, -1.0), 3.5, theme::WARN_COLOR);
+    }
+
     // 正在跑：展开时右端显示进度，收起时图标右上角一个小绿点
     let busy = app.busy(page);
     if busy {

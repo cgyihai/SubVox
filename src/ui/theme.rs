@@ -95,6 +95,8 @@ pub fn text_edit(ui: &mut Ui, width: f32, edit: egui::TextEdit<'_>) -> Response 
 /// "成功"的绿色，也是「开始」的底色。egui 的语义色里没有这个。
 /// 深浅色下都够分辨，所以不分主题。
 pub const OK_COLOR: Color32 = Color32::from_rgb(0x3E, 0x9E, 0x4E);
+/// 有更新可用等待用户处理的提醒黄（齿轮圆点、更新按钮）。
+pub const WARN_COLOR: Color32 = Color32::from_rgb(0xE6, 0xA8, 0x17);
 
 /// 「终止」的红。和绿色一样，两种主题下都够分辨，所以不分主题。
 pub const STOP_COLOR: Color32 = Color32::from_rgb(0xC0, 0x39, 0x2B);

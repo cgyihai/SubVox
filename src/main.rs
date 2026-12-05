@@ -33,6 +33,7 @@
 mod app;
 mod pages;
 mod ui;
+mod update;
 
 /// 程序名与版本（标题栏、侧栏、设置页的「关于」都用它）。
 pub const APP_NAME: &str = "SubVox";
@@ -194,6 +195,7 @@ fn run_gui() -> eframe::Result<()> {
             });
             // 后台那份这时早已做完（显卡初始化比它慢得多），join 基本不用等
             let (avs, supes) = pages.join().expect("初始化工具页的线程崩溃");
+            update::spawn(cc.egui_ctx.clone());
             let mut app = app::App::new(cc, settings, avs, supes);
             if !args.is_empty() {
                 app.route_paths(args);
