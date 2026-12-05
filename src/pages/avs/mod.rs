@@ -115,8 +115,8 @@ impl App {
                     self.log(
                         "WARN",
                         tr!(
-                            "{} 旁边没有 {}。渲染会因为找不到渲染器而失败——把它放到 CLI 同目录，或在「渲染器」下拉里指定它。",
-                            "No {1} next to {0}. Rendering will fail without a renderer — put it next to the CLI, or pick it in the Renderer menu.",
+                            "{} 旁边没有 {}。渲染会因为找不到渲染器而失败——把它放到 CLI 同目录。",
+                            "No {1} next to {0}. Rendering will fail without a renderer — put it next to the CLI.",
                             cli.display(),
                             locate::DLL_NAME
                         ),
@@ -496,11 +496,10 @@ impl App {
     }
 }
 
-/// 出厂设置：CLI 的默认值，外加**选中真正找到的那个渲染器 DLL**。
+/// 出厂设置：CLI 的默认值，外加**自动固定使用真正找到的那个渲染器 DLL**。
 ///
-/// 下拉里该显示将要加载的是哪一个文件，而不是一句"跟随 CLI"；命令里也就带上它，
-/// 预览出来的那行复制到别处仍然成立。「恢复默认」走的是同一条路，所以按一下不会
-/// 把已经找到的 DLL 取消选中。
+/// 渲染器路径不在界面上暴露，但命令里仍明确带上自动找到的文件；预览出来的那行
+/// 复制到别处仍然成立。「恢复默认」走同一条路，不会把已经找到的 DLL 丢掉。
 fn default_options(cli: Option<&std::path::Path>) -> Options {
     Options {
         vsfiltermod_dll: cli.and_then(locate::dll_beside),
@@ -588,8 +587,8 @@ impl App {
 mod tests {
     use super::*;
 
-    /// 渲染器下拉要默认指向真正找到的那个 DLL——不是一句"跟随 CLI"，也不能在
-    /// 按下「恢复默认」之后变成空的。
+    /// 渲染器路径虽然不显示成选项，后台仍要默认指向真正找到的那个 DLL，而且
+    /// 按下「恢复默认」之后不能变成空的。
     #[test]
     fn test_default_options_preselect_the_dll_beside_the_cli() {
         let dir = std::env::temp_dir().join(format!("bdnify-gui-dll-{}", std::process::id()));

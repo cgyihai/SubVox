@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! 调用参数：文件列表与日志之间的一条横带。
 //!
-//! 会改变产物的参数全在这里，四列平铺、一屏看完，能做成下拉的一律做成下拉——
+//! 会改变产物的参数全在这里，三列平铺、一屏看完，能做成下拉的一律做成下拉——
 //! 单选按钮组在横带里太占高度，而且选项之间的互斥关系下拉本来就表达得更清楚。
 //!
-//! 选了也只有一个合理答案的那几项（字符集、编码线程、任务数、AVS 脚本落点）
-//! 不在这里，也已经不是 CLI 的选项，理由见 `model::options` 的模块说明。
+//! 高级开关（静止段、覆盖策略、调度、渲染器路径、终端进度）不在界面上暴露，
+//! 后台固定使用默认行为；需要偏离默认时复制下方命令到命令行自行修改。
 //!
 //! 面板只写 `Options` 的字段，不做任何换算或联动——参数怎么变成命令行，只有
 //! `model::options` 一处说了算。
@@ -13,14 +13,10 @@
 use super::App;
 use crate::ui::theme::{FIELD_W, LABEL_W};
 use crate::ui::{icons, theme};
-use egui::{ComboBox, DragValue, RichText, Ui};
+use egui::{ComboBox, RichText, Ui};
 use subvox::avs::model::languages::{LangEntry, menu_groups};
-use subvox::avs::model::options::{
-    FRAME_RATES, ImageMode, PgsMatrix, PgsTarget, ProgressMode, VIDEO_FORMATS,
-};
-use subvox::avs::runner::locate;
+use subvox::avs::model::options::{FRAME_RATES, ImageMode, PgsMatrix, PgsTarget, VIDEO_FORMATS};
 use subvox::i18n::{self, t};
-use subvox::tr;
 
 /// 横带本体。
 pub fn show(app: &mut App, ui: &mut Ui) {
@@ -37,7 +33,7 @@ pub fn show(app: &mut App, ui: &mut Ui) {
         ui.add_space(6.0);
 
         ui.add_enabled_ui(!app.is_running(), |ui| {
-            ui.columns(4, |cols| {
+            ui.columns(3, |cols| {
                 column(&mut cols[0], "col-a", |ui| {
                     video_format(app, ui);
                     frame_rate(app, ui);
@@ -47,17 +43,10 @@ pub fn show(app: &mut App, ui: &mut Ui) {
                 column(&mut cols[1], "col-b", |ui| {
                     image_mode(app, ui);
                     png_format(app, ui);
-                    static_reuse(app, ui);
                 });
                 column(&mut cols[2], "col-c", |ui| {
                     pgs_target(app, ui);
                     pgs_matrix(app, ui);
-                    overwrite(app, ui);
-                });
-                column(&mut cols[3], "col-d", |ui| {
-                    schedule(app, ui);
-                    vsfiltermod_dll(app, ui);
-                    progress_mode(app, ui);
                 });
             });
             ui.add_space(6.0);
@@ -82,7 +71,7 @@ pub fn show(app: &mut App, ui: &mut Ui) {
     });
 }
 
-/// 一列：两行「标签 + 控件」，标签列等宽，四列才能对齐。
+/// 一列：两行「标签 + 控件」，标签列等宽，三列才能对齐。
 fn column(ui: &mut Ui, id: &str, body: impl FnOnce(&mut Ui)) {
     egui::Grid::new(id)
         .num_columns(2)
@@ -310,99 +299,6 @@ fn pgs_matrix(app: &mut App, ui: &mut Ui) {
             for m in PgsMatrix::ALL {
                 ui.selectable_value(&mut app.options.pgs_matrix, m, m.label());
             }
-        })
-        .response
-        .on_hover_text(&hint);
-    ui.end_row();
-}
-
-/// 调度模式：三档合成一个下拉，选「固定」时才露出服务数。
-fn schedule(app: &mut App, ui: &mut Ui) {
-    let hint = label(
-        ui,
-        t("调度模式", "Schedule"),
-        "--render-workers",
-        t(
-            "常驻动态调度：多个隔离的 VSFilterMod 服务从同一队列取活，自动定数。\n\
-             单一调度：一个服务按顺序渲染，与原版 avs2bdnxml 相同，较慢。\n\
-             两种模式的产出已验证逐字节一致。",
-            "Dynamic: several isolated VSFilterMod services take work from one queue, count chosen automatically.\n\
-             Single: one service renders in order, like the original avs2bdnxml; slower.\n\
-             Both modes are verified to produce byte-identical output.",
-        ),
-    );
-    let width = combo_width(ui);
-    let workers = app.options.render_workers;
-    let text = match workers {
-        0 => t("常驻动态调度 · 默认", "Dynamic · default").to_string(),
-        1 => t("单一调度（同原版）", "Single (as original)").to_string(),
-        n => tr!("固定 {n} 个服务", "Fixed {n} services"),
-    };
-    ui.vertical(|ui| {
-        ComboBox::from_id_salt("workers")
-            .width(width)
-            .selected_text(text)
-            .show_ui(ui, |ui| {
-                ui.selectable_value(
-                    &mut app.options.render_workers,
-                    0,
-                    t("常驻动态调度 · 默认", "Dynamic · default"),
-                );
-                ui.selectable_value(
-                    &mut app.options.render_workers,
-                    1,
-                    t("单一调度（同原版）", "Single (as original)"),
-                );
-                if ui
-                    .selectable_label(workers > 1, t("固定服务数…", "Fixed count…"))
-                    .clicked()
-                    && workers <= 1
-                {
-                    app.options.render_workers = 4;
-                }
-            })
-            .response
-            .on_hover_text(&hint);
-        if app.options.render_workers > 1 {
-            theme::sized(
-                ui,
-                width,
-                DragValue::new(&mut app.options.render_workers).range(2..=64),
-            );
-        }
-    });
-    ui.end_row();
-}
-
-fn overwrite(app: &mut App, ui: &mut Ui) {
-    let hint = label(
-        ui,
-        t("已有文件", "Existing"),
-        "--overwrite",
-        t(
-            "选「保留并报错」时，输出目录已存在同名产物会直接失败。",
-            "With Keep & fail, an existing output of the same name makes the job fail.",
-        ),
-    );
-    let width = pgs_column_width(ui);
-    ComboBox::from_id_salt("overwrite")
-        .width(width)
-        .selected_text(if app.options.overwrite {
-            t("覆盖 · 默认", "Overwrite · default")
-        } else {
-            t("保留并报错", "Keep & fail")
-        })
-        .show_ui(ui, |ui| {
-            ui.selectable_value(
-                &mut app.options.overwrite,
-                true,
-                t("覆盖 · 默认", "Overwrite · default"),
-            );
-            ui.selectable_value(
-                &mut app.options.overwrite,
-                false,
-                t("保留并报错", "Keep & fail"),
-            );
         })
         .response
         .on_hover_text(&hint);
@@ -737,123 +633,5 @@ fn track_title(app: &mut App, ui: &mut Ui) {
             .hint_text(t("默认＝文件名", "file name")),
     )
     .on_hover_text(&hint);
-    ui.end_row();
-}
-
-fn static_reuse(app: &mut App, ui: &mut Ui) {
-    let hint = label(
-        ui,
-        t("静止段", "Static"),
-        "--static-reuse",
-        t(
-            "画面不变的连续帧共用同一张位图。与上一项一样，关掉即得到逐帧基准。",
-            "Consecutive unchanged frames share one bitmap. Turn it off for a per-frame baseline.",
-        ),
-    );
-    let width = combo_width(ui);
-    ComboBox::from_id_salt("static-reuse")
-        .width(width)
-        .selected_text(if app.options.static_reuse {
-            t("复用 · 默认", "Reuse · default")
-        } else {
-            t("逐帧重渲", "Per frame")
-        })
-        .show_ui(ui, |ui| {
-            ui.selectable_value(
-                &mut app.options.static_reuse,
-                true,
-                t("复用 · 默认", "Reuse · default"),
-            );
-            ui.selectable_value(
-                &mut app.options.static_reuse,
-                false,
-                t("逐帧重渲", "Per frame"),
-            );
-        })
-        .response
-        .on_hover_text(&hint);
-    ui.end_row();
-}
-
-fn progress_mode(app: &mut App, ui: &mut Ui) {
-    let hint = label(
-        ui,
-        t("进度输出", "Progress"),
-        "--progress",
-        t(
-            "CLI 自己的终端进度条；本界面的进度不受影响。",
-            "The CLI's own terminal progress bar; progress in this window is unaffected.",
-        ),
-    );
-    let width = combo_width(ui);
-    ComboBox::from_id_salt("progress")
-        .width(width)
-        .selected_text(app.options.progress.label())
-        .show_ui(ui, |ui| {
-            for m in ProgressMode::ALL {
-                ui.selectable_value(&mut app.options.progress, m, m.label());
-            }
-        })
-        .response
-        .on_hover_text(&hint);
-    ui.end_row();
-}
-
-/// 渲染器 DLL：把找得到的那几个列成下拉，而不是让人去翻文件对话框。
-///
-/// 候选来自 CLI 同目录与本程序同目录（只认本平台的 VSFilterMod：Windows `.dll`、
-/// Linux `.so`、macOS `.dylib`）。发布形态就是三个文件
-/// 放一起，所以绝大多数时候这里只有一项，选「默认」即可；留着「其他…」是为了
-/// 手上有另一份 DLL 要比对的情况。
-fn vsfiltermod_dll(app: &mut App, ui: &mut Ui) {
-    let hint = label(
-        ui,
-        t("渲染器", "Renderer"),
-        "--vsfiltermod-dll",
-        &subvox::tr!(
-            "默认用 CLI 同目录的 {}（VSFilterMod，经 CSRI 接口加载）。",
-            "Defaults to {} next to the CLI (VSFilterMod, loaded through CSRI).",
-            locate::DLL_NAME
-        ),
-    );
-    let width = combo_width(ui);
-    let candidates = locate::dll_candidates(app.cli.as_deref());
-    let selected = match &app.options.vsfiltermod_dll {
-        None => t("默认 · CLI 同目录", "Default · next to CLI").to_string(),
-        Some(p) => p
-            .file_name()
-            .map(|n| n.to_string_lossy().into_owned())
-            .unwrap_or_else(|| p.display().to_string()),
-    };
-    ComboBox::from_id_salt("vsfiltermod-dll")
-        .width(width)
-        .selected_text(selected)
-        .show_ui(ui, |ui| {
-            ui.selectable_value(
-                &mut app.options.vsfiltermod_dll,
-                None,
-                t("默认 · CLI 同目录", "Default · next to CLI"),
-            );
-            for path in candidates {
-                let name = path
-                    .file_name()
-                    .map(|n| n.to_string_lossy().into_owned())
-                    .unwrap_or_else(|| path.display().to_string());
-                let hover = path.display().to_string();
-                ui.selectable_value(&mut app.options.vsfiltermod_dll, Some(path), name)
-                    .on_hover_text(hover);
-            }
-            if ui.selectable_label(false, t("其他…", "Other…")).clicked() {
-                if let Some(p) = rfd::FileDialog::new()
-                    .add_filter("VSFilterMod", &[locate::DLL_EXTENSION])
-                    .set_title(subvox::tr!("选择 {}", "Choose {}", locate::DLL_NAME))
-                    .pick_file()
-                {
-                    app.options.vsfiltermod_dll = Some(p);
-                }
-            }
-        })
-        .response
-        .on_hover_text(&hint);
     ui.end_row();
 }
