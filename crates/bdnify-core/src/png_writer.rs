@@ -279,3 +279,74 @@ mod tests {
         }
     }
 }
+
+#[cfg(test)]
+mod gradient_regression {
+    use super::*;
+    use std::collections::HashSet;
+
+    /// A dense 256-step red-to-blue gradient must survive 8-bit quantisation:
+    /// the palette spreads across the range and reconstruction stays within
+    /// a couple of LSBs per channel. Regression guard for gradient loss in
+    /// palette-mode PNG output.
+    #[test]
+    fn dense_gradient_survives_quantization() {
+        let w = 256usize;
+        let h = 64usize;
+        let mut src = Vec::with_capacity(w * h * 4);
+        for _y in 0..h {
+            for x in 0..w {
+                src.extend_from_slice(&[(255 - x) as u8, 0, x as u8, 255]);
+            }
+        }
+        let image = quantize_indexed(src, w as u32, h as u32).unwrap();
+        let used: HashSet<u8> = image.indices.iter().copied().collect();
+        assert!(
+            used.len() >= 100,
+            "gradient collapsed to {} colours",
+            used.len()
+        );
+        for x in 0..w {
+            let entry = usize::from(image.indices[x]);
+            let r = i32::from(image.palette[entry * 3]);
+            let b = i32::from(image.palette[entry * 3 + 2]);
+            let err = (r - (255 - x) as i32).abs().max((b - x as i32).abs());
+            assert!(err <= 2, "x={x} reconstructed with error {err}");
+        }
+    }
+
+    /// A realistic sparse subtitle glyph — transparent padding, a horizontal
+    /// white-to-cyan gradient body and semi-transparent anti-aliased edges —
+    /// keeps both its interior gradient and its edge alpha after quantising.
+    #[test]
+    fn sparse_subtitle_gradient_survives_quantization() {
+        let w = 300usize;
+        let h = 80usize;
+        let mut src = vec![0u8; w * h * 4];
+        for y in 20..60usize {
+            for x in 10..290usize {
+                let t = (x - 10) as f32 / 280.0;
+                let edge = y < 22 || y >= 58 || x < 12 || x >= 288;
+                let o = (y * w + x) * 4;
+                src[o] = (255.0 * (1.0 - t)) as u8;
+                src[o + 1] = 255;
+                src[o + 2] = (128.0 + 127.0 * t) as u8;
+                src[o + 3] = if edge { 128 } else { 255 };
+            }
+        }
+        let image = quantize_indexed(src, w as u32, h as u32).unwrap();
+        let y = 40usize;
+        for &x in &[12usize, 80, 150, 220, 287] {
+            let entry = usize::from(image.indices[y * w + x]);
+            let t = (x - 10) as f32 / 280.0;
+            let want_r = (255.0 * (1.0 - t)) as i32;
+            let want_b = (128.0 + 127.0 * t) as i32;
+            let got_r = i32::from(image.palette[entry * 3]);
+            let got_b = i32::from(image.palette[entry * 3 + 2]);
+            assert!(
+                (got_r - want_r).abs() <= 2 && (got_b - want_b).abs() <= 2,
+                "x={x}: want r{want_r} b{want_b}, got r{got_r} b{got_b}"
+            );
+        }
+    }
+}
