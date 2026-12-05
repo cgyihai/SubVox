@@ -193,7 +193,7 @@ pub fn show(app: &mut App, ui: &mut Ui) {
                 divider(ui);
                 row(
                     ui,
-                    app_icon,
+                    icons::heart,
                     t("捐赠", "Donate"),
                     t(
                         "如果 SubVox 帮到了你，可以请作者喝一杯咖啡",
@@ -627,8 +627,8 @@ fn donate_button(ui: &mut Ui) {
     }
 }
 
-/// 中央的捐赠弹窗：两张码并排，点任意处（遮罩、✕、码本身）或按 Esc 关闭。
-/// 图片编译进程序，用户不必带着 Donate 目录。
+/// 中央的捐赠弹窗：没有标题栏，两张码并排，点任意处（遮罩或码本身）或按
+/// Esc 关闭。图片编译进程序，用户不必带着 Donate 目录。
 fn donate_modal(ctx: &egui::Context) {
     if !ctx
         .data(|d| d.get_temp::<bool>(donate_open_id()))
@@ -636,21 +636,28 @@ fn donate_modal(ctx: &egui::Context) {
     {
         return;
     }
-    let (clicked_inside, closed) = crate::ui::modal::show(
-        ctx,
-        "donate_modal",
-        t("捐赠", "Donate"),
-        icons::heart,
-        532.0,
-        |ui| {
-            ui.add_space(4.0);
-            ui.label(
-                RichText::new(t("点击任意处关闭", "Click anywhere to close"))
-                    .size(12.0)
-                    .color(theme::muted(&ui.visuals().clone())),
-            );
-        },
-        |ui| {
+    let v = ctx.style().visuals.clone();
+    let surface = if v.dark_mode {
+        Color32::from_rgba_unmultiplied(37, 43, 46, 244)
+    } else {
+        Color32::from_rgba_unmultiplied(247, 251, 253, 244)
+    };
+    let resp = egui::Modal::new(egui::Id::new("donate_modal"))
+        .backdrop_color(Color32::from_black_alpha(118))
+        .frame(
+            egui::Frame::new()
+                .fill(surface)
+                .stroke(egui::Stroke::new(1.0_f32, theme::border(&v)))
+                .corner_radius(egui::CornerRadius::same(10))
+                .shadow(egui::Shadow {
+                    offset: [0, 8],
+                    blur: 28,
+                    spread: 0,
+                    color: Color32::from_black_alpha(80),
+                })
+                .inner_margin(egui::Margin::same(18)),
+        )
+        .show(ctx, |ui| {
             ui.horizontal(|ui| {
                 donate_qr(
                     ui,
@@ -666,16 +673,15 @@ fn donate_modal(ctx: &egui::Context) {
                     t("微信", "WeChat"),
                 );
             });
-            // 码里没有别的可点控件，整块正文点了都算关闭
+            // 码里没有别的可点控件，整块弹窗点了都算关闭
             ui.interact(
                 ui.min_rect(),
                 ui.id().with("donate_click_close"),
                 egui::Sense::click(),
             )
             .clicked()
-        },
-    );
-    if closed || clicked_inside {
+        });
+    if resp.should_close() || resp.inner {
         ctx.data_mut(|d| d.insert_temp(donate_open_id(), false));
     }
 }
