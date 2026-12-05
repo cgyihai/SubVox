@@ -626,8 +626,8 @@ common languages come first, followed by the complete table, and typing filters 
         &row,
         egui::PopupCloseBehavior::CloseOnClickOutside,
         |ui| {
-            ui.set_min_width(width.max(300.0));
-            ui.set_max_width(420.0);
+            // 与 TypeSub 一致：弹层和输入框左右对齐、同宽；长语言名在滚动列表里截断，
+            // 不把下拉菜单撑到旁边的参数列上。
             let typed = app.options.language.clone();
             let current = typed.trim().to_ascii_lowercase();
             let (mainstream, rest) = menu_groups(&typed, &language_menu_tr);
