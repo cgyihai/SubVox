@@ -11,7 +11,7 @@
 //! `model::options` 一处说了算。
 
 use super::App;
-use crate::ui::theme::{FIELD_W, LABEL_W};
+use crate::ui::theme::FIELD_W;
 use crate::ui::{icons, theme};
 use egui::{ComboBox, RichText, Ui};
 use subvox::avs::model::languages::{LangEntry, menu_groups};
@@ -33,30 +33,27 @@ pub fn show(app: &mut App, ui: &mut Ui) {
         ui.add_space(6.0);
 
         ui.add_enabled_ui(!app.is_running(), |ui| {
-            // `ui.columns` 会把各列平均摊满整行，高级项移除后就变成列间一大段
-            // 空白。改成按内容自然宽度排布，列间只留固定间距，右侧剩余空间空着。
-            // 四组各两行，行高一致、横向对齐成一张整齐的参数表；窗口窄到摆不下
-            // 时用 wrapped 布局让最后一组整体换行，而不是把控件裁掉。
+            // 自适应流式排列：每项是「标签 + 控件」一个整体，按阅读顺序依次
+            // 排开。全屏够宽时八项都在同一行；窗口拖窄放不下时按项整体换行成
+            // 两行三行。不能把几项再套进多行网格里分组——多层网格块在换行布局
+            // 里按逐块累加的高度居中，排出来是阶梯状。
             ui.horizontal_wrapped(|ui| {
-                column(ui, "col-a", |ui| {
-                    video_format(app, ui);
-                    frame_rate(app, ui);
-                });
-                ui.add_space(28.0);
-                column(ui, "col-b", |ui| {
-                    image_mode(app, ui);
-                    png_format(app, ui);
-                });
-                ui.add_space(28.0);
-                column(ui, "col-c", |ui| {
-                    pgs_target(app, ui);
-                    pgs_matrix(app, ui);
-                });
-                ui.add_space(28.0);
-                column(ui, "col-d", |ui| {
-                    language(app, ui);
-                    track_title(app, ui);
-                });
+                ui.spacing_mut().item_spacing = egui::vec2(28.0, 8.0);
+                for body in [
+                    video_format as fn(&mut App, &mut Ui),
+                    frame_rate,
+                    image_mode,
+                    png_format,
+                    pgs_target,
+                    pgs_matrix,
+                    language,
+                    track_title,
+                ] {
+                    ui.horizontal(|ui| {
+                        ui.spacing_mut().item_spacing.x = 8.0;
+                        body(app, ui);
+                    });
+                }
             });
             ui.add_space(6.0);
             // 产物去哪、命令长什么样，是同一个问题的两半，挨着放
@@ -78,15 +75,6 @@ pub fn show(app: &mut App, ui: &mut Ui) {
             }
         }
     });
-}
-
-/// 一列：两行「标签 + 控件」，标签列等宽，三列才能对齐。
-fn column(ui: &mut Ui, id: &str, body: impl FnOnce(&mut Ui)) {
-    egui::Grid::new(id)
-        .num_columns(2)
-        .spacing([8.0, 6.0])
-        .min_col_width(LABEL_W)
-        .show(ui, body);
 }
 
 /// 标签 + 悬停说明。返回同一段说明，调用方再挂到控件本身上——鼠标停在下拉框、
@@ -155,7 +143,6 @@ fn video_format(app: &mut App, ui: &mut Ui) {
         })
         .response
         .on_hover_text(&hint);
-    ui.end_row();
 }
 
 fn frame_rate(app: &mut App, ui: &mut Ui) {
@@ -203,7 +190,6 @@ fn frame_rate(app: &mut App, ui: &mut Ui) {
             );
         }
     });
-    ui.end_row();
 }
 
 fn image_mode(app: &mut App, ui: &mut Ui) {
@@ -228,7 +214,6 @@ fn image_mode(app: &mut App, ui: &mut Ui) {
         })
         .response
         .on_hover_text(&hint);
-    ui.end_row();
 }
 
 fn png_format(app: &mut App, ui: &mut Ui) {
@@ -259,7 +244,6 @@ fn png_format(app: &mut App, ui: &mut Ui) {
         })
         .response
         .on_hover_text(&hint);
-    ui.end_row();
 }
 
 fn pgs_target(app: &mut App, ui: &mut Ui) {
@@ -286,7 +270,6 @@ fn pgs_target(app: &mut App, ui: &mut Ui) {
         })
         .response
         .on_hover_text(&hint);
-    ui.end_row();
 }
 
 fn pgs_matrix(app: &mut App, ui: &mut Ui) {
@@ -311,7 +294,6 @@ fn pgs_matrix(app: &mut App, ui: &mut Ui) {
         })
         .response
         .on_hover_text(&hint);
-    ui.end_row();
 }
 
 /// 将要执行的命令。只列出与 CLI 默认值不同的参数，所以一行就够。
@@ -557,7 +539,6 @@ common languages come first, followed by the complete table, and typing filters 
                 });
         },
     );
-    ui.end_row();
 }
 
 /// 外框形状。单独一个函数是为了让上面的控件拼法读起来不把重心放在 egui
@@ -642,5 +623,4 @@ fn track_title(app: &mut App, ui: &mut Ui) {
             .hint_text(t("默认＝文件名", "file name")),
     )
     .on_hover_text(&hint);
-    ui.end_row();
 }

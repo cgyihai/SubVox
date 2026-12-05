@@ -29,13 +29,6 @@ use egui::{Color32, FontData, FontDefinitions, FontFamily, Response, Ui, Vec2, W
 /// "界面没整理过"最直观的信号——一行里 30 高的按钮配 26 高的下拉，边就是斜的。
 pub const CONTROL_H: f32 = 28.0;
 
-/// bdnify 参数面板里标签列的宽度，各列对齐全靠它。
-///
-/// 按最长的那个标签定：`PNG 格式` 是三个拉丁字母加两个汉字，约 60pt。再宽一点
-/// 只会把空当留在标签和控件之间，而那点宽度该给控件。英文标签更长，照样截在
-/// 这一宽度里，完整说明在悬停提示中。
-pub const LABEL_W: f32 = 64.0;
-
 /// bdnify 参数面板里每个控件（下拉 / 输入框）的宽度。**所有项全都是这一个值**，
 /// 不按各自列里剩多少空间各长各的——宽度参差是"没对齐"最直接的来源。
 ///
@@ -845,24 +838,29 @@ mod tests {
         }
     }
 
-    /// 控件宽度即使按最初四列的苛刻预算，在**最窄的窗口**下也摆得开。
-    ///
-    /// 现在面板只剩三列，这条四列预算因此是保守上限：它若成立，三列必然成立。
-    /// 窗口下限一旦调窄而这两个常量没跟着改，这里会红。
+    /// 参数区现在是自适应流式排列：窗口窄了按项换行。这意味着换行布局成立的
+    /// 前提是**最宽的一组**（标签 + 间距 + 控件）在最窄的窗口里也单独摆得开，
+    /// 否则它自己一项就要溢出。窗口下限或控件宽度一动，这里会红。
     #[test]
-    fn test_controls_fit_the_original_four_column_budget() {
+    fn test_the_widest_field_group_fits_the_narrowest_window() {
         // 见 main.rs 的 PAGE_SIZE：页面（窗口减去侧栏）下限
         const WINDOW_W: f32 = crate::PAGE_SIZE[0];
         // 面板两侧各留一道卡片缝（`GAP`），卡片左右内边距各 12（见 `card`）
         const PANEL_MARGIN: f32 = PAGE_MARGIN as f32 + PAGE_LEFT as f32;
         const CARD_MARGIN: f32 = 12.0 * 2.0;
-        const COLUMN_GAP: f32 = 8.0 * 3.0;
-        const GRID_GAP: f32 = 8.0;
+        const LABEL: f32 = 64.0; // 最长标签 `PNG 格式` / 四个汉字
+        const LABEL_GAP: f32 = 8.0;
+        // 「蓝光流」最长选项的实测外宽，比 FIELD_W 宽出一截，是最宽的一组
+        const PGS_COMBO_W: f32 = 212.0;
 
-        let column = (WINDOW_W - PANEL_MARGIN - CARD_MARGIN - COLUMN_GAP) / 4.0;
+        let usable = WINDOW_W - PANEL_MARGIN - CARD_MARGIN;
         assert!(
-            LABEL_W + GRID_GAP + FIELD_W <= column,
-            "一列只有 {column:.0}，装不下标签 {LABEL_W} + 间距 {GRID_GAP} + 控件 {FIELD_W}"
+            LABEL + LABEL_GAP + PGS_COMBO_W <= usable,
+            "一行只有 {usable:.0}，装不下最宽的一组：标签 {LABEL} + 间距 {LABEL_GAP} + 控件 {PGS_COMBO_W}"
+        );
+        assert!(
+            LABEL + LABEL_GAP + FIELD_W <= usable,
+            "一行只有 {usable:.0}，装不下普通组：标签 {LABEL} + 间距 {LABEL_GAP} + 控件 {FIELD_W}"
         );
     }
 
