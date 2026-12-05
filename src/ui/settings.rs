@@ -205,6 +205,7 @@ pub fn show(app: &mut App, ui: &mut Ui) {
             ui.add_space(12.0);
         });
     crate::ui::cli_help::show(app, ui.ctx());
+    donate_modal(ui.ctx());
 }
 
 /// 「参数信息」按钮。找不到 CLI 时灰掉。
@@ -608,47 +609,75 @@ fn custom_picker(app: &mut App, ui: &mut Ui) {
     });
 }
 
-/// 「捐赠」按钮：点击后在按钮下方展开支付宝与微信收款码。
+/// 捐赠弹窗开关的记忆键。
+fn donate_open_id() -> egui::Id {
+    egui::Id::new("donate_modal_open")
+}
+
+/// 「捐赠」按钮：点击后在窗口中央弹出收款码。
 fn donate_button(ui: &mut Ui) {
     let resp = ui
         .add(egui::Button::new(t("捐赠", "Donate")).min_size(vec2(88.0, theme::CONTROL_H)))
         .on_hover_text(t(
-            "展开支付宝与微信收款码",
-            "Show Alipay and WeChat donation QR codes",
+            "在窗口中央显示支付宝与微信收款码",
+            "Show Alipay and WeChat donation QR codes centered on the window",
         ));
-    let popup_id = ui.make_persistent_id("donate_qr_popup");
     if resp.clicked() {
-        ui.memory_mut(|m| m.toggle_popup(popup_id));
+        ui.ctx().data_mut(|d| d.insert_temp(donate_open_id(), true));
     }
-    egui::popup_below_widget(
-        ui,
-        popup_id,
-        &resp,
-        egui::PopupCloseBehavior::CloseOnClickOutside,
-        |ui| donate_popup(ui),
-    );
 }
 
-/// 下拉内容：两张码并排。图片编译进程序，用户不必带着 Donate 目录。
-fn donate_popup(ui: &mut Ui) {
-    ui.set_width(456.0);
-    ui.add_space(4.0);
-    ui.horizontal(|ui| {
-        donate_qr(
-            ui,
-            "alipay",
-            include_bytes!("../../Donate/alipay.jpg"),
-            t("支付宝", "Alipay"),
-        );
-        ui.add_space(12.0);
-        donate_qr(
-            ui,
-            "weixin",
-            include_bytes!("../../Donate/weixin.jpg"),
-            t("微信", "WeChat"),
-        );
-    });
-    ui.add_space(4.0);
+/// 中央的捐赠弹窗：两张码并排，点任意处（遮罩、✕、码本身）或按 Esc 关闭。
+/// 图片编译进程序，用户不必带着 Donate 目录。
+fn donate_modal(ctx: &egui::Context) {
+    if !ctx
+        .data(|d| d.get_temp::<bool>(donate_open_id()))
+        .unwrap_or(false)
+    {
+        return;
+    }
+    let (clicked_inside, closed) = crate::ui::modal::show(
+        ctx,
+        "donate_modal",
+        t("捐赠", "Donate"),
+        icons::heart,
+        532.0,
+        |ui| {
+            ui.add_space(4.0);
+            ui.label(
+                RichText::new(t("点击任意处关闭", "Click anywhere to close"))
+                    .size(12.0)
+                    .color(theme::muted(&ui.visuals().clone())),
+            );
+        },
+        |ui| {
+            ui.horizontal(|ui| {
+                donate_qr(
+                    ui,
+                    "alipay",
+                    include_bytes!("../../Donate/alipay.jpg"),
+                    t("支付宝", "Alipay"),
+                );
+                ui.add_space(12.0);
+                donate_qr(
+                    ui,
+                    "weixin",
+                    include_bytes!("../../Donate/weixin.jpg"),
+                    t("微信", "WeChat"),
+                );
+            });
+            // 码里没有别的可点控件，整块正文点了都算关闭
+            ui.interact(
+                ui.min_rect(),
+                ui.id().with("donate_click_close"),
+                egui::Sense::click(),
+            )
+            .clicked()
+        },
+    );
+    if closed || clicked_inside {
+        ctx.data_mut(|d| d.insert_temp(donate_open_id(), false));
+    }
 }
 
 fn donate_qr(ui: &mut Ui, key: &str, jpg: &[u8], label: &str) {
@@ -657,8 +686,8 @@ fn donate_qr(ui: &mut Ui, key: &str, jpg: &[u8], label: &str) {
             ui.label(t("二维码图片解码失败", "Could not decode the QR image"));
             return;
         };
-        // 828×1124 原图按 210 宽等比缩；纹理只解码一次，绘制交给显卡。
-        let size = vec2(210.0, 210.0 * 1124.0 / 828.0);
+        // 828×1124 原图按 240 宽等比缩；纹理只解码一次，绘制交给显卡。
+        let size = vec2(240.0, 240.0 * 1124.0 / 828.0);
         let (rect, _) = ui.allocate_exact_size(size, egui::Sense::hover());
         ui.painter().image(
             tex.id(),

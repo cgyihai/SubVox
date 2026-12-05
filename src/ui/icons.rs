@@ -46,6 +46,7 @@ pub enum Svg {
     Maximize,
     SquareMultiple,
     Dismiss,
+    Heart,
 }
 
 macro_rules! fluent {
@@ -75,6 +76,7 @@ impl Svg {
             Self::Maximize => fluent!("ic_fluent_maximize_16_regular.svg"),
             Self::SquareMultiple => fluent!("ic_fluent_square_multiple_16_regular.svg"),
             Self::Dismiss => fluent!("ic_fluent_dismiss_16_regular.svg"),
+            Self::Heart => fluent!("ic_fluent_heart_20_regular.svg"),
         }
     }
 }
@@ -216,6 +218,8 @@ shortcut! {
     restore => SquareMultiple;
     /// 窗口按钮：关闭。
     close => Dismiss;
+    /// 捐赠弹窗的标题。
+    heart => Heart;
 }
 
 #[cfg(test)]
@@ -245,6 +249,7 @@ mod tests {
             Maximize,
             SquareMultiple,
             Dismiss,
+            Heart,
         ] {
             let img = rasterize(icon.bytes(), 30).unwrap_or_else(|| panic!("{icon:?} 解析失败"));
             assert_eq!(img.size, [30, 30]);
