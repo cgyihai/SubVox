@@ -33,14 +33,14 @@ pub fn show(app: &mut App, ui: &mut Ui) {
         ui.add_space(6.0);
 
         ui.add_enabled_ui(!app.is_running(), |ui| {
-            // `ui.columns` 会把三列平均摊满整行，高级项移除后就变成列间一大段
+            // `ui.columns` 会把各列平均摊满整行，高级项移除后就变成列间一大段
             // 空白。改成按内容自然宽度排布，列间只留固定间距，右侧剩余空间空着。
-            ui.horizontal_top(|ui| {
+            // 四组各两行，行高一致、横向对齐成一张整齐的参数表；窗口窄到摆不下
+            // 时用 wrapped 布局让最后一组整体换行，而不是把控件裁掉。
+            ui.horizontal_wrapped(|ui| {
                 column(ui, "col-a", |ui| {
                     video_format(app, ui);
                     frame_rate(app, ui);
-                    language(app, ui);
-                    track_title(app, ui);
                 });
                 ui.add_space(28.0);
                 column(ui, "col-b", |ui| {
@@ -51,6 +51,11 @@ pub fn show(app: &mut App, ui: &mut Ui) {
                 column(ui, "col-c", |ui| {
                     pgs_target(app, ui);
                     pgs_matrix(app, ui);
+                });
+                ui.add_space(28.0);
+                column(ui, "col-d", |ui| {
+                    language(app, ui);
+                    track_title(app, ui);
                 });
             });
             ui.add_space(6.0);
