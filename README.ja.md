@@ -41,12 +41,13 @@ SubVox は字幕制作から Blu-ray 用アセット出力までを一気通貫�
 - **アダプティブ UI**——中国語・英語 UI、ライト/ダーク/システムテーマ、アクセントカラー、Windows 11 の Mica 効果、UI スケーリング。パラメータパネルはウィンドウ幅に合わせて自動で再配置され、はみ出しません。
 - **真のクロスプラットフォーム**——Windows x86_64/aarch64、Linux x86_64/aarch64、macOS arm64/x86_64 の 6 ターゲットを CI がビルド。macOS ではネイティブの信号機ボタンを使用。
 - **1 つの CLI ですべてを**——`supes` がエンコード・変換・レンダリング・差分比較をカバー。GUI と CLI は同一コアを共有し、結果はビット単位で一致します。
+- **内蔵自動アップデート**——新しいリリースをアプリ内で進捗表示付きでダウンロードし、整合性を検証。手動ダウンロード入口も残し、完了後は自動で終了・置換・再起動します。
 
 ## ダウンロード
 
 [**Releases**](https://github.com/cgyihai/SubVox/releases) では、プラットフォームごとに GUI と CLI を別々の zip で公開しています。
 
-- `SubVox-GUI-<platform>.zip` — GUI。Windows / Linux では `subvox` 実行ファイルだけ、macOS ではダブルクリックできる `SubVox.app` だけが必要です。Terminal は開きません。
+- `SubVox-GUI-<platform>.zip` — GUI。Windows / Linux では `subvox` と `csri` フォルダを一緒に保ち、macOS ではダブルクリックできる `SubVox.app` を使います。Terminal は開きません。
 - `SUPes-CLI-<platform>.zip` — 統合コマンドラインツール `supes`。
 
 両方のアーカイブに `csri/` の VSFilterMod が含まれます。Windows / Linux では実行ファイルの横に置いたまま、macOS では `SubVox.app` 内の構成のまま使ってください。

@@ -41,12 +41,13 @@ SubVox 把字幕成品变成蓝光制作可用的素材，一条龙完成：
 - **自适应界面**——中英双语、浅色/深色/跟随系统主题、强调色、Win11 云母效果、界面缩放；参数面板随窗口宽窄自动重排，绝不溢出。
 - **真正的跨平台**——CI 为每个发行版构建 Windows x86_64/aarch64、Linux x86_64/aarch64、macOS arm64/x86_64 六个目标；macOS 保留原生红绿灯窗口按钮。
 - **一个 CLI 管全部**——`supes` 覆盖编码、转换、渲染、比对；GUI 与 CLI 共用同一份核心，结果逐位一致。
+- **内置自动更新**——新版本可在软件内直接下载，带进度与完整性校验；始终保留手动下载入口，完成后自动关闭、替换并重启。
 
 ## 下载
 
 从 [**Releases**](https://github.com/cgyihai/SubVox/releases) 下载对应平台的压缩包。GUI 与 CLI 已拆成独立发行物：
 
-- `SubVox-GUI-<平台>.zip`——图形界面。Windows / Linux 只需要其中的 `subvox` 可执行文件；macOS 是可双击的 `SubVox.app`，启动时不会再打开终端。
+- `SubVox-GUI-<平台>.zip`——图形界面。Windows / Linux 请让 `subvox` 与 `csri` 文件夹保持在一起；macOS 是可双击的 `SubVox.app`，启动时不会再打开终端。
 - `SUPes-CLI-<平台>.zip`——统一命令行工具 `supes`。
 
 两类压缩包都带有匹配的 `csri/` 渲染模块。Windows / Linux 请让它留在可执行文件旁边；macOS 则已放进 `SubVox.app` 内。解压即用，无需安装。

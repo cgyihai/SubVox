@@ -41,12 +41,13 @@ The renderer plugin is **bundled as a visible CSRI module** — CI builds the cr
 - **Adaptive interface** — Chinese & English UI, light/dark/system themes, accent colors, Mica transparency on Windows 11, UI scaling, and a parameter panel that re-flows itself as you resize the window.
 - **Truly cross-platform** — Windows x86_64/aarch64, Linux x86_64/aarch64 and macOS arm64/x86_64 builds produced by CI for every release; native macOS traffic-light window controls included.
 - **One CLI for everything** — `supes` covers encoding, conversion, rendering and diffing; GUI and CLI share the exact same core, so results match bit for bit.
+- **Built-in auto-update** — new releases download in-app with progress and integrity verification; a manual download link stays available, and the app then closes, replaces itself and restarts automatically.
 
 ## Download
 
 Releases publish separate GUI and CLI archives for every platform:
 
-- `SubVox-GUI-<platform>.zip` — the graphical application. Windows and Linux need only the `subvox` executable; macOS contains a double-clickable `SubVox.app` that does not open Terminal.
+- `SubVox-GUI-<platform>.zip` — the graphical application. On Windows and Linux keep `subvox` together with its `csri` folder; macOS contains a double-clickable `SubVox.app` that does not open Terminal.
 - `SUPes-CLI-<platform>.zip` — the unified `supes` command-line tool.
 
 Both archives include the matching VSFilterMod module in `csri/`. On Windows and Linux keep that folder beside the executable; on macOS it is inside `SubVox.app`. Unpack and run — no installation.

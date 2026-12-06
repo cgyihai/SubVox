@@ -15,6 +15,7 @@
 
 - 左侧导航保持三个独立页面：**字幕渲染 / 字幕编码 / 设置**。用户明确否决过页内切换的伪统一页，不要复活。
 - 渲染必须走隔离 worker 进程——VSFilterMod 有跨线程/全局状态隐患，不能同地址空间并行实例化。
+- 应用内自动更新通过“当前 exe 的临时副本 + 隐藏 `internal-self-update` 入口”替换安装目录；Windows 的 kill-on-close Job 必须保留 `BREAKAWAY_OK`，更新器 spawn 也必须保留 `CREATE_BREAKAWAY_FROM_JOB`。
 - GUI 编码走进程内 `supes_core::cli_runner::run_direct`，不依赖外部 CLI。
 - 正式发行版使用可见的 `csri/` 插件目录：Windows/Linux 放在 exe 旁，macOS 放在
   `SubVox.app/Contents/Resources/csri/`；不要恢复隐藏缓存释放或内嵌方案。

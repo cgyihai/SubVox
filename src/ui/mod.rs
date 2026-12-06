@@ -21,4 +21,5 @@ pub mod settings;
 pub mod sidebar;
 pub mod theme;
 pub mod title_bar;
+pub mod updater;
 pub mod window_chrome;

@@ -370,6 +370,7 @@ pub fn kill_on_exit() {
     }
     const JOB_OBJECT_EXTENDED_LIMIT_INFORMATION: i32 = 9;
     const JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE: u32 = 0x2000;
+    const JOB_OBJECT_LIMIT_BREAKAWAY_OK: u32 = 0x0800;
 
     unsafe {
         let job = CreateJobObjectW(std::ptr::null(), std::ptr::null());
@@ -377,7 +378,9 @@ pub fn kill_on_exit() {
             return;
         }
         let mut info = ExtendedLimit::default();
-        info.basic.limit_flags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
+        // BREAKAWAY_OK 不等于允许所有子进程逃跑：只有显式带 CREATE_BREAKAWAY_FROM_JOB
+        // 创建的进程能脱离。自动更新器需要这一点；普通渲染/编码 worker 不会带这个标志。
+        info.basic.limit_flags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE | JOB_OBJECT_LIMIT_BREAKAWAY_OK;
         let ok = SetInformationJobObject(
             job,
             JOB_OBJECT_EXTENDED_LIMIT_INFORMATION,

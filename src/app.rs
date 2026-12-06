@@ -181,6 +181,8 @@ pub struct App {
     pub collapsed: bool,
     /// 设置页里正打开着的「参数信息」弹窗：`(标题, CLI 的完整帮助)`。
     pub cli_help: Option<ui::cli_help::CliHelp>,
+    /// 正在进行的应用内更新下载；有值时外层画下载弹窗。
+    pub updater: Option<crate::update::Download>,
     /// 最近一次**未最大化**时的窗口尺寸（egui 点，含缩放）。关窗时写进配置——最大化
     /// 状态下关掉的，下次仍要按最大化之前的尺寸还原。
     normal_size: Option<egui::Vec2>,
@@ -213,6 +215,7 @@ impl App {
             accent: s.accent,
             collapsed: s.collapsed,
             cli_help: None,
+            updater: None,
             normal_size: None,
             mica_on: s.mica,
             mica: ui::mica::Mica::default(),
@@ -554,6 +557,9 @@ impl eframe::App for App {
                     });
             }
         }
+
+        // 更新下载弹窗与具体页面无关：下载中切页也不应丢失状态
+        ui::updater::show(self, ctx);
 
         // 拖入悬停时给一层提示，让人知道松手会发生什么
         if ctx.input(|i| !i.raw.hovered_files.is_empty()) {

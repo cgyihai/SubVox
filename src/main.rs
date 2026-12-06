@@ -10,9 +10,8 @@
 //! 外壳，左侧导航分为「字幕渲染」与「字幕编码」两页；两页可同时保持各自任务状态。
 //!
 //! 渲染与编码核心都直接编进本程序。只有 VSFilterMod 并行渲染
-//! 出于隔离需要，会启动**本程序自身的隐藏工作进程副本**；发布版还会把
-//! VSFilterMod 动态库嵌进 exe，运行时释放到用户私有缓存，所以 GUI 可以单文件分发。
-//! 跨平台命令行 `supes` 仍会单独编译发布。
+//! 出于隔离需要，会启动**本程序自身的隐藏工作进程副本**；发布版把跨平台
+//! VSFilterMod 动态库放在随包的 `csri` 插件目录中。跨平台命令行 `supes` 单独编译发布。
 //!
 //! ## 分层
 //!
@@ -123,6 +122,9 @@ fn engine_entry() -> Option<std::process::ExitCode> {
 }
 
 fn main() -> std::process::ExitCode {
+    if let Some(code) = update::helper_entry() {
+        return code;
+    }
     if let Some(code) = engine_entry() {
         return code;
     }
