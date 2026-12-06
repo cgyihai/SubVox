@@ -24,7 +24,7 @@ SubVox は字幕制作から Blu-ray 用アセット出力までを一気通貫�
 - **エンコード＆変換**：BDN+XML、SUP、PES+MUI の相互変換、ストリーム情報の確認、BDMV の分割・再パッケージ。
 - **使い方は自由自在**：対話的な作業には GUI（`subvox`）、バッチ処理やパイプラインには統合 CLI（`supes`）。
 
-レンダラープラグインは**同梱済み**——クロスプラットフォーム対応の [cgyihai/VSFilterMod](https://github.com/cgyihai/VSFilterMod) をビルド時に GitHub からコンパイルし、すべての配布パッケージに同梱しています。追加インストールは不要で、ユーザーがレンダラー DLL を探し回る必要はもうありません。
+レンダラープラグインは**見える CSRI モジュールとして同梱**——CI が [cgyihai/VSFilterMod](https://github.com/cgyihai/VSFilterMod) をビルドし、各アプリの `csri` フォルダへ配置します。追加インストールは不要です。
 
 ## スクリーンショット
 
@@ -39,20 +39,17 @@ SubVox は字幕制作から Blu-ray 用アセット出力までを一気通貫�
 - **実戦的なデフォルト**——上書きポリシー・スケジューリング・進捗出力は最適化済み。生成されるコマンドラインは常に表示・コピー可能。
 - **ISO 639-2 言語ピッカー**——入力もプルダウン選択も可能（T/B 両系統収録）。UI 言語に合わせた表示。
 - **アダプティブ UI**——中国語・英語 UI、ライト/ダーク/システムテーマ、アクセントカラー、Windows 11 の Mica 効果、UI スケーリング。パラメータパネルはウィンドウ幅に合わせて自動で再配置され、はみ出しません。
-- **真のクロスプラットフォーム**——Windows x86_64、Linux x86_64/aarch64、macOS arm64/x86_64 の 5 ターゲットを CI がビルド。macOS ではネイティブの信号機ボタンを使用。
+- **真のクロスプラットフォーム**——Windows x86_64/aarch64、Linux x86_64/aarch64、macOS arm64/x86_64 の 6 ターゲットを CI がビルド。macOS ではネイティブの信号機ボタンを使用。
 - **1 つの CLI ですべてを**——`supes` がエンコード・変換・レンダリング・差分比較をカバー。GUI と CLI は同一コアを共有し、結果はビット単位で一致します。
 
 ## ダウンロード
 
-[**Releases**](https://github.com/cgyihai/SubVox/releases) からプラットフォームに合った最新パッケージをどうぞ。内容：
+[**Releases**](https://github.com/cgyihai/SubVox/releases) では、プラットフォームごとに GUI と CLI を別々の zip で公開しています。
 
-```
-subvox(.exe)        GUI アプリケーション
-supes(.exe)         統合コマンドラインツール
-VSFilterMod.*       同梱レンダラープラグイン——実行ファイルと同じ場所に置いてください
-```
+- `SubVox-GUI-<platform>.zip` — GUI。Windows / Linux では `subvox` 実行ファイルだけ、macOS ではダブルクリックできる `SubVox.app` だけが必要です。Terminal は開きません。
+- `SUPes-CLI-<platform>.zip` — 統合コマンドラインツール `supes`。
 
-解凍するだけで使えます。インストール不要、追加依存なし。
+両方のアーカイブに `csri/` の VSFilterMod が含まれます。Windows / Linux では実行ファイルの横に置いたまま、macOS では `SubVox.app` 内の構成のまま使ってください。
 
 ## GUI の使い方
 
@@ -87,7 +84,7 @@ cargo build --release          # GUI: target/release/subvox · CLI: target/relea
 cargo test --workspace
 ```
 
-VSFilterMod プラグインは姉妹プロジェクトです。完全なバンドルには [cgyihai/VSFilterMod](https://github.com/cgyihai/VSFilterMod) をビルドし、生成物 `VSFilterMod.dll` / `vsfiltermod.so` / `vsfiltermod.dylib` を実行ファイルの隣に置いてください。[CI ワークフロー](.github/workflows/build.yml) が 5 プラットフォームでこれを行っているので、参考レシピとしてご覧ください。
+VSFilterMod プラグインは姉妹プロジェクトです。完全なバンドルでは、[cgyihai/VSFilterMod](https://github.com/cgyihai/VSFilterMod) をビルドし、生成物を実行ファイル横の `csri` フォルダ（macOS `.app` では `Contents/Resources/csri`）に置きます。[CI ワークフロー](.github/workflows/build.yml) が 6 プラットフォームで同じ処理を行います。
 
 依存関係はビルド時に Cargo がすべて取得します（[libimagequant](https://github.com/ImageOptim/libimagequant) はコミット固定）。リポジトリにサードパーティライブラリの vendored コピーは含まれません。
 

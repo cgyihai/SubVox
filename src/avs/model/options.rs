@@ -213,7 +213,8 @@ pub struct Options {
     /// 根设成桌面时，`001.ass` 的产物进 `桌面/001/`。产物必须分目录装，因为
     /// PNG 以源帧号命名，在单个字幕内唯一但跨字幕不唯一，平铺会互相覆盖。
     pub output_root: String,
-    /// `--vsfiltermod-dll`，留空则用 exe 同目录的渲染器库（见 `locate::DLL_NAMES`）。
+    /// `--vsfiltermod-dll`，留空则先找 exe 旁边 `csri/` 目录里的渲染器库，
+    /// 再兼容旧版 exe 同目录布局（见 `locate::DLL_NAMES`）。
     pub vsfiltermod_dll: Option<PathBuf>,
     /// `--overwrite`
     pub overwrite: bool,

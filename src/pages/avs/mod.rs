@@ -115,8 +115,8 @@ impl App {
                     self.log(
                         "WARN",
                         tr!(
-                            "{} 旁边没有 {}。渲染会因为找不到渲染器而失败——把它放到 CLI 同目录。",
-                            "No {1} next to {0}. Rendering will fail without a renderer — put it next to the CLI.",
+                            "{} 的 csri 文件夹里没有 {}。渲染会因为找不到渲染器而失败——请把它放进 csri 文件夹。",
+                            "No {1} in the csri folder for {0}. Rendering will fail without a renderer — put it in the csri folder.",
                             cli.display(),
                             locate::DLL_NAME
                         ),
@@ -592,9 +592,10 @@ mod tests {
     #[test]
     fn test_default_options_preselect_the_dll_beside_the_cli() {
         let dir = std::env::temp_dir().join(format!("bdnify-gui-dll-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).unwrap();
+        let csri = dir.join("csri");
+        std::fs::create_dir_all(&csri).unwrap();
         let cli = dir.join(locate::EXE_NAME);
-        let dll = dir.join(locate::DLL_NAME);
+        let dll = csri.join(locate::DLL_NAME);
         std::fs::write(&cli, b"").unwrap();
         std::fs::write(&dll, b"").unwrap();
 
@@ -617,7 +618,7 @@ mod tests {
         assert_eq!(default_options(None), Options::default());
 
         std::fs::remove_file(&cli).unwrap();
-        let _ = std::fs::remove_dir(&dir);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

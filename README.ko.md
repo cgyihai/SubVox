@@ -24,7 +24,7 @@ SubVox는 자막 제작부터 블루레이용 에셋 출력까지 한 번에 처
 - **인코딩 & 변환**: BDN+XML, SUP, PES+MUI 간 상호 변환, 스트림 정보 확인, BDMV 분할 및 재패키징.
 - **원하는 방식으로**: 대화형 작업은 GUI(`subvox`), 배치 작업과 파이프라인은 통합 CLI(`supes`).
 
-렌더러 플러그인은 **번들로 포함**됩니다 — 크로스플랫폼 [cgyihai/VSFilterMod](https://github.com/cgyihai/VSFilterMod)를 빌드 시 GitHub에서 컴파일하여 모든 배포 패키지에 넣었습니다. 추가 설치가 필요 없고, 사용자가 렌더러 DLL을 찾아 헤맬 일이 없습니다.
+렌더러 플러그인은 **보이는 CSRI 모듈로 번들**됩니다 — CI가 [cgyihai/VSFilterMod](https://github.com/cgyihai/VSFilterMod)를 빌드해 각 앱의 `csri` 폴더에 넣습니다. 추가 설치는 필요 없습니다.
 
 ## 스크린샷
 
@@ -39,20 +39,17 @@ SubVox는 자막 제작부터 블루레이용 에셋 출력까지 한 번에 처
 - **실전형 기본값** — 덮어쓰기 정책, 스케줄링, 진행 출력이 미리 최적화. 생성된 명령줄은 항상 표시·복사 가능.
 - **ISO 639-2 언어 선택기** — 입력 또는 드롭다운 선택(T/B 체계 모두 수록). UI 언어에 맞춘 표시.
 - **적응형 UI** — 중국어/영어 UI, 라이트/다크/시스템 테마, 강조색, Windows 11 Mica 효과, UI 스케일링. 파라미터 패널은 창 너비에 맞춰 자동 재배치되어 넘치지 않습니다.
-- **진정한 크로스플랫폼** — CI가 Windows x86_64, Linux x86_64/aarch64, macOS arm64/x86_64 5개 타겟을 빌드. macOS는 네이티브 신호등 버튼 사용.
+- **진정한 크로스플랫폼** — CI가 Windows x86_64/aarch64, Linux x86_64/aarch64, macOS arm64/x86_64 6개 타겟을 빌드. macOS는 네이티브 신호등 버튼 사용.
 - **하나의 CLI로 모두** — `supes`가 인코딩·변환·렌더링·비교를 커버. GUI와 CLI는 같은 코어를 공유하므로 결과가 비트 단위로 일치.
 
 ## 다운로드
 
-[**Releases**](https://github.com/cgyihai/SubVox/releases)에서 플랫폼에 맞는 최신 패키지를 받으세요. 구성:
+[**Releases**](https://github.com/cgyihai/SubVox/releases)에서는 플랫폼별 GUI와 CLI zip을 분리해 제공합니다.
 
-```
-subvox(.exe)        GUI 애플리케이션
-supes(.exe)         통합 명령줄 도구
-VSFilterMod.*       번들 렌더러 플러그인 — 실행 파일과 같은 폴더에 두세요
-```
+- `SubVox-GUI-<platform>.zip` — GUI입니다. Windows / Linux는 `subvox` 실행 파일 하나, macOS는 더블클릭 가능한 `SubVox.app` 하나만 필요합니다. 터미널 창은 열리지 않습니다.
+- `SUPes-CLI-<platform>.zip` — 통합 명령줄 도구 `supes`입니다.
 
-압축만 풀면 바로 사용 가능. 설치 불필요, 추가 의존성 없음.
+두 아카이브 모두 `csri/` 안에 맞는 VSFilterMod를 포함합니다. Windows / Linux에서는 실행 파일 옆 구조를 유지하고, macOS에서는 `SubVox.app` 내부 구조를 유지하세요.
 
 ## GUI 사용법
 
@@ -87,7 +84,7 @@ cargo build --release          # GUI: target/release/subvox · CLI: target/relea
 cargo test --workspace
 ```
 
-VSFilterMod 플러그인은 자매 프로젝트입니다. 완전한 번들을 만들려면 [cgyihai/VSFilterMod](https://github.com/cgyihai/VSFilterMod)를 빌드하고 산출물 `VSFilterMod.dll` / `vsfiltermod.so` / `vsfiltermod.dylib`을 실행 파일 옆에 두세요. [CI 워크플로](.github/workflows/build.yml)가 5개 플랫폼에서 정확히 이 작업을 수행하므로 참고 레시피로 활용하실 수 있습니다.
+VSFilterMod 플러그인은 자매 프로젝트입니다. 완전한 번들에서는 [cgyihai/VSFilterMod](https://github.com/cgyihai/VSFilterMod)를 빌드하고 산출물을 실행 파일 옆의 `csri` 폴더(macOS `.app`에서는 `Contents/Resources/csri`)에 둡니다. [CI 워크플로](.github/workflows/build.yml)가 6개 플랫폼에서 같은 작업을 수행합니다.
 
 의존성은 빌드 시 Cargo가 모두 가져옵니다([libimagequant](https://github.com/ImageOptim/libimagequant)는 커밋 고정). 저장소에는 서드파티 라이브러리의 vendored 복사본이 없습니다.
 

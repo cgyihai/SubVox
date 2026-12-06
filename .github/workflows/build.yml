@@ -12,8 +12,9 @@ concurrency:
   cancel-in-progress: true
 
 # VSFilterMod builds its pinned FreeType/libpng subprojects statically. Keeping
-# these arguments in one place makes the plugin byte-for-byte reproducible and
-# avoids depending on whatever version a runner image happens to carry.
+# these arguments in one place makes the plugin byte-for-byte reproducible,
+# avoids depending on whatever version a runner image happens to carry, and
+# lets the finished module ship as one self-contained csri payload.
 env:
   SUBPROJECT_ARGS: >-
     --force-fallback-for=freetype2,libpng
@@ -39,36 +40,37 @@ jobs:
             artifact: windows-x86_64
             rust_target: x86_64-pc-windows-msvc
             plugin_src: build/vsfiltermod.dll
-            plugin_dst: VSFilterMod.dll
             exe_suffix: .exe
-            archive: zip
+            msvc_arch: amd64
+
+          - name: Windows aarch64
+            os: windows-11-arm
+            artifact: windows-aarch64
+            rust_target: aarch64-pc-windows-msvc
+            plugin_src: build/vsfiltermod.dll
+            exe_suffix: .exe
+            msvc_arch: arm64
 
           - name: Linux x86_64
             os: ubuntu-22.04
             artifact: linux-x86_64
             rust_target: x86_64-unknown-linux-gnu
             plugin_src: build/vsfiltermod.so
-            plugin_dst: vsfiltermod.so
             exe_suffix: ''
-            archive: tar.gz
 
           - name: Linux aarch64
             os: ubuntu-22.04-arm
             artifact: linux-aarch64
             rust_target: aarch64-unknown-linux-gnu
             plugin_src: build/vsfiltermod.so
-            plugin_dst: vsfiltermod.so
             exe_suffix: ''
-            archive: tar.gz
 
           - name: macOS arm64
             os: macos-15
             artifact: macos-arm64
             rust_target: aarch64-apple-darwin
             plugin_src: build/vsfiltermod.dylib
-            plugin_dst: vsfiltermod.dylib
             exe_suffix: ''
-            archive: zip
             macos_target: '11.0'
 
           - name: macOS x86_64
@@ -76,9 +78,7 @@ jobs:
             artifact: macos-x86_64
             rust_target: x86_64-apple-darwin
             plugin_src: build/vsfiltermod.dylib
-            plugin_dst: vsfiltermod.dylib
             exe_suffix: ''
-            archive: zip
             macos_target: '10.15'
 
     env:
@@ -90,8 +90,8 @@ jobs:
         with:
           path: SubVox
 
-      # The renderer is a sibling upstream project, not a git submodule: users
-      # receive it inside the package, while its release cadence stays independent.
+      # The renderer is a sibling upstream project, not a git submodule: CI
+      # builds it first and packages the resulting module in each csri folder.
       - name: Check out VSFilterMod
         uses: actions/checkout@v4
         with:
@@ -133,7 +133,8 @@ jobs:
             libxcb-xfixes0-dev \
             libxkbcommon-dev \
             libwayland-dev \
-            wayland-protocols
+            wayland-protocols \
+            zip
           fc-cache -f
 
       - name: Install macOS dependencies
@@ -144,10 +145,12 @@ jobs:
         if: runner.os == 'Windows'
         uses: ilammy/msvc-dev-cmd@v1
         with:
-          arch: amd64
+          arch: ${{ matrix.msvc_arch }}
 
       # Keep compiling/linking under cmd on Windows: in Git Bash /usr/bin/link.exe
       # would shadow MSVC's linker. PYTHONUTF8=0 is required by localized MSVC output.
+      # windows-11-arm has native ARM64 MSVC tools, avoiding x64 emulation for
+      # the compiler while still producing normal aarch64-pc-windows-msvc binaries.
       - name: Build VSFilterMod (Windows)
         if: runner.os == 'Windows'
         shell: cmd
@@ -157,7 +160,7 @@ jobs:
           CXX: cl
           PYTHONUTF8: '0'
         run: >
-          meson setup build %SUBPROJECT_ARGS%
+          meson setup build --buildtype=release %SUBPROJECT_ARGS%
           -Db_vscrt=static_from_buildtype
           -Dzlib:default_library=static
           && meson compile -C build
@@ -166,7 +169,7 @@ jobs:
         if: runner.os != 'Windows'
         working-directory: VSFilterMod
         run: |
-          meson setup build $SUBPROJECT_ARGS
+          meson setup build --buildtype=release $SUBPROJECT_ARGS
           meson compile -C build
 
       - name: Test VSFilterMod ABI
@@ -185,46 +188,165 @@ jobs:
         shell: bash
         working-directory: SubVox
         run: |
-          "target/${{ matrix.rust_target }}/release/supes${{ matrix.exe_suffix }}" --version
-          "target/${{ matrix.rust_target }}/release/supes${{ matrix.exe_suffix }}" render-ass --help >/dev/null
+          set -euo pipefail
+          exe="target/${{ matrix.rust_target }}/release/supes${{ matrix.exe_suffix }}"
+          "$exe" --version
+          "$exe" render-ass --help >/dev/null
 
-      - name: Assemble package
+      # Exercise the shipped layout: the renderer is a visible module in csri/
+      # rather than a file compiled into, or extracted from, the executable.
+      - name: Smoke-test bundled VSFilterMod
+        shell: bash
+        working-directory: SubVox
+        run: |
+          set -euo pipefail
+          exe="target/${{ matrix.rust_target }}/release/supes${{ matrix.exe_suffix }}"
+          mkdir -p "target/${{ matrix.rust_target }}/release/csri"
+          cp "../VSFilterMod/${{ matrix.plugin_src }}" "target/${{ matrix.rust_target }}/release/csri/"
+          smoke_dir="$(mktemp -d)"
+          trap 'rm -rf "$smoke_dir"' EXIT
+          cat > "$smoke_dir/smoke.ass" <<'ASS'
+          [Script Info]
+          ScriptType: v4.00+
+          PlayResX: 720
+          PlayResY: 480
+
+          [V4+ Styles]
+          Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+          Style: Default,Arial,32,&H00FFFFFF,&H000000FF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,1,0,2,10,10,20,1
+
+          [Events]
+          Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+          Dialogue: 0,0:00:00.00,0:00:00.50,Default,,0,0,0,,smoke
+          ASS
+          "$exe" render-ass "$smoke_dir/smoke.ass" \
+            --video-format 480p \
+            --fps 24 \
+            --pgs off \
+            --overwrite \
+            --progress off \
+            --output "$smoke_dir/smoke.xml"
+          test -s "$smoke_dir/smoke.xml"
+          find "$smoke_dir" -name '*.png' -size +0c | grep -q .
+
+      - name: Assemble CLI package
         shell: bash
         run: |
           set -euo pipefail
-          pkg="SubVox-${{ matrix.artifact }}"
-          rm -rf "$pkg" "${pkg}.zip" "${pkg}.tar.gz"
-          mkdir -p "$pkg"
+          pkg="SUPes-CLI-${{ matrix.artifact }}"
+          rm -rf "$pkg" "${pkg}.zip"
+          mkdir -p "$pkg/docs" "$pkg/csri"
           cp "SubVox/target/${{ matrix.rust_target }}/release/supes${{ matrix.exe_suffix }}" "$pkg/"
-          cp "SubVox/target/${{ matrix.rust_target }}/release/subvox${{ matrix.exe_suffix }}" "$pkg/"
-          cp "VSFilterMod/${{ matrix.plugin_src }}" "$pkg/${{ matrix.plugin_dst }}"
-          cp SubVox/README.md "$pkg/" 2>/dev/null || true
-          cp SubVox/LICENSE "$pkg/" 2>/dev/null || true
-          cat > "$pkg/README-first.txt" <<'TXT'
-          SubVox package
-
-          - subvox / subvox.exe: graphical application
-          - supes / supes.exe: unified command-line renderer, encoder and converter
-          - VSFilterMod.dll / vsfiltermod.so / vsfiltermod.dylib: bundled renderer plugin
-
-          Keep the files in this folder together. The GUI loads the bundled
-          VSFilterMod plugin automatically; no separate renderer installation is needed.
-          TXT
-          if [ "${{ matrix.archive }}" = "zip" ]; then
-            if [ "$RUNNER_OS" = "Windows" ]; then
-              (cd "$pkg" && 7z a -tzip -r "../${pkg}.zip" . >/dev/null)
-            else
-              (cd "$pkg" && zip -qr "../${pkg}.zip" .)
-            fi
+          cp "VSFilterMod/${{ matrix.plugin_src }}" "$pkg/csri/"
+          cp SubVox/README*.md SubVox/LICENSE "$pkg/docs/"
+          printf '%s\n' \
+            'SUPes command-line package' \
+            '' \
+            'supes is the unified renderer, encoder and converter CLI.' \
+            'The matching VSFilterMod renderer is in the csri folder.' \
+            'Keep that folder beside supes.' \
+            > "$pkg/README-first.txt"
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            (cd "$pkg" && 7z a -tzip -r "../${pkg}.zip" . >/dev/null)
           else
-            tar -czf "${pkg}.tar.gz" "$pkg"
+            (cd "$pkg" && zip -qry "../${pkg}.zip" .)
           fi
 
-      - name: Upload package
+      - name: Assemble GUI package
+        shell: bash
+        run: |
+          set -euo pipefail
+          pkg="SubVox-GUI-${{ matrix.artifact }}"
+          rm -rf "$pkg" "${pkg}.zip"
+          mkdir -p "$pkg/docs"
+          cp SubVox/README*.md SubVox/LICENSE "$pkg/docs/"
+
+          if [ "$RUNNER_OS" = "macOS" ]; then
+            app="$pkg/SubVox.app"
+            mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources/csri"
+            cp "SubVox/target/${{ matrix.rust_target }}/release/subvox" "$app/Contents/MacOS/subvox"
+            cp "VSFilterMod/${{ matrix.plugin_src }}" "$app/Contents/Resources/csri/"
+            chmod +x "$app/Contents/MacOS/subvox"
+
+            version="$(python3 - <<'PY'
+          import tomllib
+          with open('SubVox/Cargo.toml', 'rb') as fh:
+              print(tomllib.load(fh)['package']['version'])
+          PY
+          )"
+            cat > "$app/Contents/Info.plist" <<PLIST
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>CFBundleDevelopmentRegion</key><string>en</string>
+            <key>CFBundleExecutable</key><string>subvox</string>
+            <key>CFBundleIdentifier</key><string>io.github.cgyihai.subvox</string>
+            <key>CFBundleName</key><string>SubVox</string>
+            <key>CFBundleDisplayName</key><string>SubVox</string>
+            <key>CFBundlePackageType</key><string>APPL</string>
+            <key>CFBundleShortVersionString</key><string>${version}</string>
+            <key>CFBundleVersion</key><string>${version}</string>
+            <key>CFBundleIconFile</key><string>icon.icns</string>
+            <key>LSMinimumSystemVersion</key><string>${{ matrix.macos_target }}</string>
+            <key>NSHighResolutionCapable</key><true/>
+            <key>NSPrincipalClass</key><string>NSApplication</string>
+          </dict>
+          </plist>
+          PLIST
+
+            iconset="$pkg/icon.iconset"
+            mkdir -p "$iconset"
+            make_icon() {
+              sips -z "$1" "$1" SubVox/assets/icon/icon.png --out "$iconset/$2" >/dev/null
+            }
+            make_icon 16 icon_16x16.png
+            make_icon 32 icon_16x16@2x.png
+            make_icon 32 icon_32x32.png
+            make_icon 64 icon_32x32@2x.png
+            make_icon 128 icon_128x128.png
+            make_icon 256 icon_128x128@2x.png
+            make_icon 256 icon_256x256.png
+            make_icon 512 icon_256x256@2x.png
+            make_icon 512 icon_512x512.png
+            make_icon 1024 icon_512x512@2x.png
+            iconutil -c icns "$iconset" -o "$app/Contents/Resources/icon.icns"
+            rm -rf "$iconset"
+
+            # Ad-hoc signing keeps the bundle structurally valid on Apple Silicon.
+            # It is not a Developer ID signature and does not bypass Gatekeeper.
+            codesign --force --deep --sign - "$app" >/dev/null
+          else
+            mkdir -p "$pkg/csri"
+            cp "SubVox/target/${{ matrix.rust_target }}/release/subvox${{ matrix.exe_suffix }}" "$pkg/"
+            cp "VSFilterMod/${{ matrix.plugin_src }}" "$pkg/csri/"
+          fi
+
+          printf '%s\n' \
+            'SubVox graphical application' \
+            '' \
+            'VSFilterMod is bundled in the csri folder. On Windows and Linux' \
+            'keep that folder beside subvox; on macOS it is inside SubVox.app.' \
+            'No terminal window is opened for the GUI.' \
+            > "$pkg/README-first.txt"
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            (cd "$pkg" && 7z a -tzip -r "../${pkg}.zip" . >/dev/null)
+          else
+            (cd "$pkg" && zip -qry "../${pkg}.zip" .)
+          fi
+
+      - name: Upload GUI package
         uses: actions/upload-artifact@v4
         with:
-          name: SubVox-${{ matrix.artifact }}
-          path: SubVox-${{ matrix.artifact }}.*
+          name: SubVox-GUI-${{ matrix.artifact }}
+          path: SubVox-GUI-${{ matrix.artifact }}.zip
+          if-no-files-found: error
+
+      - name: Upload CLI package
+        uses: actions/upload-artifact@v4
+        with:
+          name: SUPes-CLI-${{ matrix.artifact }}
+          path: SUPes-CLI-${{ matrix.artifact }}.zip
           if-no-files-found: error
 
   release:

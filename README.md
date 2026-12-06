@@ -24,7 +24,7 @@ SubVox turns authoring subtitles into Blu-ray-ready assets, end to end:
 - **Encode & convert** between BDN+XML, SUP and PES+MUI, inspect streams, split and remux BDMV assets.
 - Use it your way: a **graphical app** (`subvox`) for interactive work, or the unified **command line** (`supes`) for batch jobs and CI pipelines.
 
-The renderer plugin is **bundled** — the cross-platform [cgyihai/VSFilterMod](https://github.com/cgyihai/VSFilterMod) is compiled and shipped inside every download. There is nothing else to install: users never hunt for a renderer DLL again.
+The renderer plugin is **bundled as a visible CSRI module** — CI builds the cross-platform [cgyihai/VSFilterMod](https://github.com/cgyihai/VSFilterMod) and ships it in a `csri` folder with each application. There is nothing else to install.
 
 ## Screenshots
 
@@ -39,20 +39,17 @@ The renderer plugin is **bundled** — the cross-platform [cgyihai/VSFilterMod](
 - **Sensible defaults** — overwrite policy, scheduling and progress output are tuned out of the box; the generated command line is always visible and copyable for power users.
 - **ISO 639-2 language picker** — type or pick from the full language table (both T/B variants), localized for the UI language.
 - **Adaptive interface** — Chinese & English UI, light/dark/system themes, accent colors, Mica transparency on Windows 11, UI scaling, and a parameter panel that re-flows itself as you resize the window.
-- **Truly cross-platform** — Windows x86_64, Linux x86_64/aarch64, macOS arm64/x86_64 builds produced by CI for every release; native macOS traffic-light window controls included.
+- **Truly cross-platform** — Windows x86_64/aarch64, Linux x86_64/aarch64 and macOS arm64/x86_64 builds produced by CI for every release; native macOS traffic-light window controls included.
 - **One CLI for everything** — `supes` covers encoding, conversion, rendering and diffing; GUI and CLI share the exact same core, so results match bit for bit.
 
 ## Download
 
-Grab the latest package for your platform from [**Releases**](https://github.com/cgyihai/SubVox/releases). Each archive contains:
+Releases publish separate GUI and CLI archives for every platform:
 
-```
-subvox(.exe)        the graphical application
-supes(.exe)         the unified command-line tool
-VSFilterMod.*       the bundled renderer plugin — keep it next to the executables
-```
+- `SubVox-GUI-<platform>.zip` — the graphical application. Windows and Linux need only the `subvox` executable; macOS contains a double-clickable `SubVox.app` that does not open Terminal.
+- `SUPes-CLI-<platform>.zip` — the unified `supes` command-line tool.
 
-Unpack and run — no installation, no extra dependencies.
+Both archives include the matching VSFilterMod module in `csri/`. On Windows and Linux keep that folder beside the executable; on macOS it is inside `SubVox.app`. Unpack and run — no installation.
 
 ## Using the GUI
 
@@ -87,7 +84,7 @@ cargo build --release          # GUI: target/release/subvox · CLI: target/relea
 cargo test --workspace
 ```
 
-The VSFilterMod plugin is a sibling project; for a complete bundle, build [cgyihai/VSFilterMod](https://github.com/cgyihai/VSFilterMod) and place the resulting `VSFilterMod.dll` / `vsfiltermod.so` / `vsfiltermod.dylib` next to the executables. The [CI workflow](.github/workflows/build.yml) does exactly this for all five platforms — read it as the reference recipe.
+The VSFilterMod plugin is a sibling project. For a complete bundle, build [cgyihai/VSFilterMod](https://github.com/cgyihai/VSFilterMod) and place the resulting `VSFilterMod.dll` / `vsfiltermod.so` / `vsfiltermod.dylib` in a `csri` folder beside the executable (or in `Contents/Resources/csri` inside a macOS app). The [CI workflow](.github/workflows/build.yml) does this for all six platforms — read it as the reference recipe.
 
 Dependencies are pulled in by Cargo at build time (including [libimagequant](https://github.com/ImageOptim/libimagequant), pinned by commit); the repository itself carries no vendored copies of third-party libraries.
 

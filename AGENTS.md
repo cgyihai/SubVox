@@ -16,6 +16,9 @@
 - 左侧导航保持三个独立页面：**字幕渲染 / 字幕编码 / 设置**。用户明确否决过页内切换的伪统一页，不要复活。
 - 渲染必须走隔离 worker 进程——VSFilterMod 有跨线程/全局状态隐患，不能同地址空间并行实例化。
 - GUI 编码走进程内 `supes_core::cli_runner::run_direct`，不依赖外部 CLI。
+- 正式发行版使用可见的 `csri/` 插件目录：Windows/Linux 放在 exe 旁，macOS 放在
+  `SubVox.app/Contents/Resources/csri/`；不要恢复隐藏缓存释放或内嵌方案。
+  CI 发布物已拆成 GUI zip 与 CLI zip，macOS GUI 必须是 `.app`，不要回退成裸 Mach-O 或合并包。
 - 渲染参数区用「先测量再分行」的手动流式布局（`pack_rows`/`flow_fields`，src/pages/avs/options_panel.rs）——
   egui `horizontal_wrapped` 对嵌套横向子布局测量不可靠，会溢出不换行，不要再换回去。
 - 第三方依赖一律编译期拉取，不 vendor 上传。imagequant 按提交号锁定 git 依赖（上游无 4.5.0 crates.io 版）。
@@ -32,8 +35,9 @@ cargo build --release
 
 - 全绿后把 release 的 `subvox.exe` / `supes.exe` 复制到 `dist/`。
 - `dist/` 复制失败报 os error 5 = 有 SubVox 实例在运行占用 exe，先关闭。
-- VSFilterMod 插件从 `D:\APP_Developer\VSFilterMod\VSFilterMod_cross-platform`（即 GitHub cgyihai/VSFilterMod）构建，
-  产物 `VSFilterMod.dll` 放可执行文件旁。CI 五平台（win x64 / linux x64+arm64 / mac arm64+x64）自动做这件事。
+- VSFilterMod 插件从 `D:\APP_Developer\VSFilterMod\VSFilterMod_cross-platform`（即 GitHub cgyihai/VSFilterMod）构建。
+  本地开发可把产物 `VSFilterMod.dll` 放可执行文件旁或其 `csri/` 子目录；正式包统一用 `csri/`。
+  CI 六平台（win x64+arm64 / linux x64+arm64 / mac arm64+x64）自动完成静态插件编译与 `csri/` 打包。
 
 ## 截图/窗口捕获注意事项
 

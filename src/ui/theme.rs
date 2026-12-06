@@ -199,6 +199,38 @@ pub fn bold(size: f32) -> egui::FontId {
     egui::FontId::new(size, FontFamily::Name(BOLD.into()))
 }
 
+/// 界面字体：把行距的一半挪到文字上方。
+///
+/// egui 的行高是 `ascent + descent + lineGap`，但基线固定在 ascent 处——整条
+/// `lineGap` 都落在文字下面。按钮把这一整行垂直居中时，等于把一块只存在于文字
+/// 下方的空白也一起居中了，字形便看起来贴着控件上沿。微软雅黑的 `lineGap` 是 0，
+/// 所以 Windows 不偏；苹方、冬青等 macOS 中文字体带着明显行距，偏上就在那里最显眼。
+///
+/// `y_offset_factor` 只移动字形，不改行高与基线布局，正适合补偿这一半行距。
+fn interface_font_data(bytes: Vec<u8>) -> FontData {
+    let mut data = FontData::from_owned(bytes);
+    data.tweak.y_offset_factor = half_leading_offset(&data.font, data.index);
+    data
+}
+
+/// 字体行距的一半，以 em 为单位；读不出或没有行距时就是不补偿。
+fn half_leading_offset(bytes: &[u8], index: u32) -> f32 {
+    use ab_glyph::Font as _;
+
+    let Ok(font) = ab_glyph::FontRef::try_from_slice_and_index(bytes, index) else {
+        return 0.0;
+    };
+    half_leading_factor(font.line_gap_unscaled(), font.units_per_em().unwrap_or(0.0))
+}
+
+fn half_leading_factor(line_gap: f32, units_per_em: f32) -> f32 {
+    if !line_gap.is_finite() || !units_per_em.is_finite() || line_gap <= 0.0 || units_per_em <= 0.0
+    {
+        return 0.0;
+    }
+    line_gap / units_per_em * 0.5
+}
+
 /// 安装字体与间距。**在两套主题上都生效。**
 pub fn install(ctx: &egui::Context) {
     let mut fonts = FontDefinitions::default();
@@ -208,7 +240,7 @@ pub fn install(ctx: &egui::Context) {
     {
         fonts
             .font_data
-            .insert("cjk".into(), FontData::from_owned(bytes).into());
+            .insert("cjk".into(), interface_font_data(bytes).into());
         // 插到最前：CJK 字体同时含拉丁字形，顺序反了会让中英混排跳字体
         for fam in [FontFamily::Proportional, FontFamily::Monospace] {
             fonts
@@ -231,7 +263,7 @@ pub fn install(ctx: &egui::Context) {
     {
         fonts
             .font_data
-            .insert("cjk-bold".into(), FontData::from_owned(bytes).into());
+            .insert("cjk-bold".into(), interface_font_data(bytes).into());
         bold_family.insert(0, "cjk-bold".into());
     }
     fonts
@@ -811,6 +843,33 @@ mod tests {
             assert!(
                 std::path::Path::new(p).is_absolute(),
                 "{p} 不是绝对路径，换台机器工作目录一变就找不到"
+            );
+        }
+    }
+
+    /// 半个行距才是控件里"向下偏多少"的补偿量。macOS 冬青黑体的行距约为
+    /// 0.5 em，对应向下 0.25 em；没有行距的字体（微软雅黑）必须保持不动。
+    #[test]
+    fn test_half_leading_is_half_the_font_line_gap() {
+        assert_eq!(half_leading_factor(500.0, 1000.0), 0.25);
+        assert_eq!(half_leading_factor(0.0, 2048.0), 0.0);
+        assert_eq!(half_leading_factor(-10.0, 1000.0), 0.0);
+        assert_eq!(half_leading_factor(500.0, 0.0), 0.0);
+        assert_eq!(half_leading_factor(f32::NAN, 1000.0), 0.0);
+    }
+
+    /// 当前机器若存在候选字体，补偿量必须真的能读出来且不越界。没有这些字体的
+    /// 精简 Linux CI 容器也不许因此变红。
+    #[test]
+    fn test_interface_font_metrics_are_read_when_a_candidate_exists() {
+        for path in cjk_font_candidates().iter().chain(cjk_bold_candidates()) {
+            let Ok(bytes) = std::fs::read(path) else {
+                continue;
+            };
+            let offset = half_leading_offset(&bytes, 0);
+            assert!(
+                (0.0..=0.5).contains(&offset),
+                "{path} 的行距补偿 {offset} 不合理"
             );
         }
     }

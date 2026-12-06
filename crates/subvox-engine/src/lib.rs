@@ -79,8 +79,8 @@ struct RenderAssArgs {
     #[arg(short = 'o', long)]
     output: Option<PathBuf>,
     /// The VSFilterMod build that renders the subtitle, loaded through its CSRI
-    /// interface. Defaults to the one beside this executable: `VSFilterMod.dll`
-    /// on Windows, `vsfiltermod.so` / `.dylib` elsewhere.
+    /// interface. Defaults to the module in the executable's `csri` folder,
+    /// with the legacy beside-executable location kept for development.
     #[arg(hide = true, long)]
     vsfiltermod_dll: Option<PathBuf>,
     /// Scheduling mode. `0` (default) is persistent dynamic scheduling: several
@@ -2387,7 +2387,7 @@ fn render_ass(args: RenderAssArgs) -> Result<()> {
     };
     if !plugin.is_file() {
         bail!(
-            "VSFilterMod not found at {}; put it beside this program or pass --vsfiltermod-dll",
+            "VSFilterMod not found at {}; put it in the program's csri folder or pass --vsfiltermod-dll",
             plugin.display()
         );
     }
@@ -3091,20 +3091,52 @@ fn renderer_plugin_names() -> &'static [&'static str] {
     }
 }
 
-/// The VSFilterMod build beside this executable: the first of
-/// [`renderer_plugin_names`] that exists, or the first name if none does, so
-/// the "not found" error names the file the user should put there.
+/// Directories searched for a VSFilterMod module, most specific first.
+///
+/// Portable packages keep the renderer in a visible `csri` directory. Inside a
+/// macOS `.app` that directory lives in `Contents/Resources/csri`; elsewhere it
+/// is simply beside the executable. The legacy beside-executable location is
+/// still accepted so existing development layouts do not break.
+fn renderer_search_dirs(executable_dir: &std::path::Path) -> Vec<PathBuf> {
+    let mut dirs = Vec::new();
+    #[cfg(target_os = "macos")]
+    if executable_dir
+        .file_name()
+        .is_some_and(|name| name == "MacOS")
+    {
+        if let Some(contents) = executable_dir
+            .parent()
+            .filter(|p| p.file_name().is_some_and(|name| name == "Contents"))
+        {
+            dirs.push(contents.join("Resources").join("csri"));
+        }
+    }
+    dirs.push(executable_dir.join("csri"));
+    dirs.push(executable_dir.to_path_buf());
+    dirs
+}
+
+/// The VSFilterMod build to use when `--vsfiltermod-dll` was not given.
+///
+/// Release packages use `csri/VSFilterMod.*`; returning that canonical path in
+/// the not-found case makes the error tell the user exactly where it belongs.
 fn default_vsfiltermod_dll() -> Result<PathBuf> {
     let executable = std::env::current_exe().context("cannot determine executable location")?;
     let directory = executable
         .parent()
         .context("executable has no parent directory")?;
     let names = renderer_plugin_names();
-    Ok(names
-        .iter()
-        .map(|name| directory.join(name))
-        .find(|path| path.is_file())
-        .unwrap_or_else(|| directory.join(names[0])))
+    let dirs = renderer_search_dirs(directory);
+    for dir in &dirs {
+        if let Some(path) = names
+            .iter()
+            .map(|name| dir.join(name))
+            .find(|path| path.is_file())
+        {
+            return Ok(path);
+        }
+    }
+    Ok(dirs[0].join(names[0]))
 }
 
 /// Say what the renderer will be handed, when that differs from the file.

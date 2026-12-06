@@ -24,7 +24,7 @@ SubVox 把字幕成品变成蓝光制作可用的素材，一条龙完成：
 - **编码与转换**：BDN+XML、SUP、PES+MUI 之间互转，流信息检查，BDMV 拆分与重打包。
 - **两种用法随你选**：交互操作用图形界面（`subvox`），批处理与流水线用统一命令行（`supes`）。
 
-渲染插件**随包附带**——跨平台的 [cgyihai/VSFilterMod](https://github.com/cgyihai/VSFilterMod) 在编译期直接从 GitHub 构建并打进每个平台的发行包。不需要再单独装任何东西：用户彻底告别自己找渲染器 DLL 的日子。
+渲染插件**以可见的 CSRI 模块随包发行**——CI 编译跨平台的 [cgyihai/VSFilterMod](https://github.com/cgyihai/VSFilterMod)，并放进每个程序的 `csri` 文件夹。不需要再单独安装渲染器。
 
 ## 软件截图
 
@@ -39,20 +39,17 @@ SubVox 把字幕成品变成蓝光制作可用的素材，一条龙完成：
 - **开箱即用的默认值**——覆盖策略、调度、进度输出全部按实战调好；生成的命令行始终可见可复制，进阶用户随取随用。
 - **ISO 639-2 语言选择器**——可输入也可下拉选择完整语言表（T/B 两套代码齐全），常用语种按界面语言本地化。
 - **自适应界面**——中英双语、浅色/深色/跟随系统主题、强调色、Win11 云母效果、界面缩放；参数面板随窗口宽窄自动重排，绝不溢出。
-- **真正的跨平台**——CI 为每个发行版构建 Windows x86_64、Linux x86_64/aarch64、macOS arm64/x86_64 五个目标；macOS 保留原生红绿灯窗口按钮。
+- **真正的跨平台**——CI 为每个发行版构建 Windows x86_64/aarch64、Linux x86_64/aarch64、macOS arm64/x86_64 六个目标；macOS 保留原生红绿灯窗口按钮。
 - **一个 CLI 管全部**——`supes` 覆盖编码、转换、渲染、比对；GUI 与 CLI 共用同一份核心，结果逐位一致。
 
 ## 下载
 
-从 [**Releases**](https://github.com/cgyihai/SubVox/releases) 下载对应平台的最新压缩包，内含：
+从 [**Releases**](https://github.com/cgyihai/SubVox/releases) 下载对应平台的压缩包。GUI 与 CLI 已拆成独立发行物：
 
-```
-subvox(.exe)        图形界面程序
-supes(.exe)         统一命令行工具
-VSFilterMod.*       随附的渲染插件——请与可执行文件放在同一目录
-```
+- `SubVox-GUI-<平台>.zip`——图形界面。Windows / Linux 只需要其中的 `subvox` 可执行文件；macOS 是可双击的 `SubVox.app`，启动时不会再打开终端。
+- `SUPes-CLI-<平台>.zip`——统一命令行工具 `supes`。
 
-解压即用，无需安装，无额外依赖。
+两类压缩包都带有匹配的 `csri/` 渲染模块。Windows / Linux 请让它留在可执行文件旁边；macOS 则已放进 `SubVox.app` 内。解压即用，无需安装。
 
 ## 图形界面用法
 
@@ -87,7 +84,7 @@ cargo build --release          # GUI：target/release/subvox · CLI：target/rel
 cargo test --workspace
 ```
 
-VSFilterMod 插件是独立的姊妹项目：要打出完整包，先构建 [cgyihai/VSFilterMod](https://github.com/cgyihai/VSFilterMod)，把产物 `VSFilterMod.dll` / `vsfiltermod.so` / `vsfiltermod.dylib` 放到可执行文件旁边即可。[CI 工作流](.github/workflows/build.yml)对五个平台做的就是这件事，可直接当作参考流程。
+VSFilterMod 插件是独立的姊妹项目：要打出完整包，先构建 [cgyihai/VSFilterMod](https://github.com/cgyihai/VSFilterMod)，把产物 `VSFilterMod.dll` / `vsfiltermod.so` / `vsfiltermod.dylib` 放进可执行文件旁边的 `csri` 文件夹；macOS `.app` 则放在 `Contents/Resources/csri`。[CI 工作流](.github/workflows/build.yml)对六个平台做的就是这件事，可直接当作参考流程。
 
 第三方依赖全部由 Cargo 在编译期拉取（含按提交号锁定的 [libimagequant](https://github.com/ImageOptim/libimagequant)），仓库本身不携带任何第三方库的 vendored 副本。
 

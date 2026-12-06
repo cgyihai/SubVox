@@ -70,6 +70,34 @@ type RequestFmt = unsafe extern "C" fn(*mut c_void, *const CsriFmt) -> i32;
 type Render = unsafe extern "C" fn(*mut c_void, *mut CsriFrame, f64);
 type Close = unsafe extern "C" fn(*mut c_void);
 
+/// Load the plugin in a way that also finds its private companion libraries.
+///
+/// Windows' default dependent-DLL search does not include the directory of a
+/// plugin loaded by absolute path; it starts at the host executable instead.
+/// That makes a VSFilterMod build with sibling `freetype-6.dll` / `png16-16.dll`
+/// impossible to load once the plugin itself lives in a separate csri directory. `LOAD_WITH_ALTERED_SEARCH_PATH` puts the plugin's own directory first,
+/// while keeping the rest of the standard search order for system libraries.
+fn load_plugin_library(path: &PathBuf) -> std::result::Result<Library, libloading::Error> {
+    #[cfg(windows)]
+    {
+        use libloading::os::windows as os;
+        let flags = if path.is_absolute() {
+            os::LOAD_WITH_ALTERED_SEARCH_PATH
+        } else {
+            0
+        };
+        // SAFETY: loading a library runs its initialisers. The caller has
+        // deliberately selected this renderer plugin.
+        return unsafe { os::Library::load_with_flags(path, flags) }.map(Library::from);
+    }
+    #[cfg(not(windows))]
+    {
+        // SAFETY: as above; Unix loaders already search the loaded object's
+        // runpath/dependencies according to the platform rules.
+        unsafe { Library::new(path) }
+    }
+}
+
 /// Upstream `MaskSubMod`'s timestamp for frame `n`, in 100 ns units.
 ///
 /// `(REFERENCE_TIME)(10000000i64 * n / fps)`: the `i64` is converted to
@@ -219,9 +247,7 @@ impl CsriSource {
         // Image tags find their files relative to the subtitle; see `images`.
         let script = images::relink(&script, &spec.subtitle).0.unwrap_or(script);
 
-        // SAFETY: loading a library runs its initialisers. The plugin is the
-        // renderer the caller asked for.
-        let library = unsafe { Library::new(&spec.plugin) }.map_err(|error| {
+        let library = load_plugin_library(&spec.plugin).map_err(|error| {
             CoreError::FrameSource(format!(
                 "load CSRI plugin {}: {error}",
                 spec.plugin.display()

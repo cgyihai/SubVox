@@ -512,7 +512,7 @@ checksum = "72b3254f16251a8381aa12e40e3c4d2f0199f8c6508fbecb9d91f575e0fbb8c6"
 
 [[package]]
 name = "bdnify-core"
-version = "1.1.0"
+version = "1.2.0"
 dependencies = [
  "imagequant",
  "png 0.17.16",
@@ -1308,7 +1308,7 @@ dependencies = [
 
 [[package]]
 name = "frame-source-csri"
-version = "1.1.0"
+version = "1.2.0"
 dependencies = [
  "bdnify-core",
  "libloading",
@@ -3363,8 +3363,9 @@ checksum = "13c2bddecc57b384dee18652358fb23172facb8a2c51ccc10d74c157bdea3292"
 
 [[package]]
 name = "subvox"
-version = "1.1.0"
+version = "1.2.0"
 dependencies = [
+ "ab_glyph",
  "bdnify-core",
  "eframe",
  "egui",
@@ -3385,7 +3386,7 @@ dependencies = [
 
 [[package]]
 name = "subvox-engine"
-version = "1.1.0"
+version = "1.2.0"
 dependencies = [
  "anyhow",
  "bdnify-core",
@@ -3398,7 +3399,7 @@ dependencies = [
 
 [[package]]
 name = "supes-cli"
-version = "1.1.0"
+version = "1.2.0"
 dependencies = [
  "subvox-engine",
  "supes-core",
@@ -3406,7 +3407,7 @@ dependencies = [
 
 [[package]]
 name = "supes-core"
-version = "1.1.0"
+version = "1.2.0"
 dependencies = [
  "anyhow",
  "clap",

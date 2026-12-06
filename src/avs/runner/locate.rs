@@ -2,15 +2,13 @@
 //! 定位 `bdnify` 可执行文件，以及它旁边的 VSFilterMod 渲染器库
 //! （Windows `VSFilterMod.dll`、Linux `vsfiltermod.so`、macOS `vsfiltermod.dylib`）。
 //!
-//! 查找顺序：
-//! 1. 用户在界面上手动指定的路径（存在 exe 旁边的 `subvox.ini` 里）
-//! 2. **GUI 自己所在的目录**
-//! 3. 该目录附近常见的构建产物目录，方便开发时直接 `cargo run`
-//! 4. `PATH`
+//! 渲染器查找顺序：
+//! 1. 用户在界面上显式指定的路径
+//! 2. 规范的 `csri` 目录：Windows/Linux 在 exe 旁边的 `csri/`，macOS 在
+//!    `SubVox.app/Contents/Resources/csri/`
+//! 3. 旧版开发布局：动态库直接放 exe 旁边
 //!
-//! 第 2 条是"拷给别人也能直接用"的关键：两个 exe 加一个 DLL 放一起即可，不装、
-//! 不写注册表、不依赖环境变量。配置也写在 exe 旁边而不是用户目录，整个文件夹
-//! 拷走就是一套完整的便携环境。
+//! 引擎自身就是 GUI 进程的隐藏副本，不再依赖另一个 CLI exe。
 
 use std::path::{Path, PathBuf};
 
@@ -95,7 +93,28 @@ pub fn find_cli(_manual: Option<&Path>) -> Option<PathBuf> {
 /// 否则要等 CLI 开跑之后报"找不到渲染器"才知道。
 pub fn dll_beside(cli: &Path) -> Option<PathBuf> {
     let dir = cli.parent()?;
-    DLL_NAMES.iter().map(|n| dir.join(n)).find(|p| p.is_file())
+    renderer_dirs(dir)
+        .into_iter()
+        .flat_map(|dir| DLL_NAMES.iter().map(move |n| dir.join(n)))
+        .find(|p| p.is_file())
+}
+
+/// 渲染器搜索目录：macOS bundle 的 Resources/csri 优先，其次是通用 csri，
+/// 最后兼容旧版 exe 旁直放动态库的开发布局。
+fn renderer_dirs(exe_dir: &Path) -> Vec<PathBuf> {
+    let mut dirs = Vec::new();
+    #[cfg(target_os = "macos")]
+    if exe_dir.file_name().is_some_and(|name| name == "MacOS") {
+        if let Some(contents) = exe_dir
+            .parent()
+            .filter(|p| p.file_name().is_some_and(|name| name == "Contents"))
+        {
+            dirs.push(contents.join("Resources").join("csri"));
+        }
+    }
+    dirs.push(exe_dir.join("csri"));
+    dirs.push(exe_dir.to_path_buf());
+    dirs
 }
 
 /// 可供选择的渲染器 DLL。
@@ -109,11 +128,13 @@ pub fn dll_beside(cli: &Path) -> Option<PathBuf> {
 pub fn dll_candidates(cli: Option<&Path>) -> Vec<PathBuf> {
     let mut dirs: Vec<PathBuf> = Vec::new();
     if let Some(dir) = cli.and_then(|p| p.parent()) {
-        dirs.push(dir.to_path_buf());
+        dirs.extend(renderer_dirs(dir));
     }
     let app = app_dir();
-    if !dirs.contains(&app) {
-        dirs.push(app);
+    for dir in renderer_dirs(&app) {
+        if !dirs.contains(&dir) {
+            dirs.push(dir);
+        }
     }
 
     let mut found: Vec<PathBuf> = Vec::new();

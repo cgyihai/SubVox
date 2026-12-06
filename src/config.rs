@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! 配置：exe 旁边的 `subvox.ini`。
+//! 配置：便携版放在 exe 旁边的 `subvox.ini`；macOS `.app` 放在用户配置目录。
 //!
-//! 放在 exe 旁边而不是用户目录：整个文件夹拷走就是一套完整的便携环境，
-//! 连同深浅色、语言、缩放一起。
+//! 放在 exe 旁边而不是用户目录：Windows / Linux 便携包整个文件夹拷走就是一套
+//! 完整环境，连同深浅色、语言、缩放一起。macOS 的 `.app` 是一个签名包，往
+//! `Contents/MacOS` 里写 ini 会破坏包内容；从 bundle 启动时改用
+//! `~/Library/Application Support/SubVox/subvox.ini`。
 //!
 //! 格式是最朴素的 `键=值`，一行一项：配置只有几项，引一个 ini 库不值得，
 //! 而且纯文本用户自己也能改。
@@ -18,13 +20,39 @@ use std::path::PathBuf;
 /// 配置文件名。
 pub const FILE_NAME: &str = "subvox.ini";
 
-/// 配置文件路径：与 exe 同目录。
+/// 配置文件路径：便携版与 exe 同目录；`.app` 写在用户配置目录。
 pub fn path() -> PathBuf {
-    std::env::current_exe()
-        .ok()
-        .and_then(|p| p.parent().map(|d| d.to_path_buf()))
+    let exe = std::env::current_exe().ok();
+    #[cfg(target_os = "macos")]
+    if let Some(bundle_config) = exe
+        .as_deref()
+        .filter(|exe| inside_app_bundle(exe))
+        .and_then(|_| macos_support_dir())
+    {
+        return bundle_config.join(FILE_NAME);
+    }
+    exe.and_then(|p| p.parent().map(|d| d.to_path_buf()))
         .unwrap_or_else(|| PathBuf::from("."))
         .join(FILE_NAME)
+}
+
+/// macOS bundle 形式：`.../SubVox.app/Contents/MacOS/subvox`。
+#[cfg(target_os = "macos")]
+fn inside_app_bundle(exe: &std::path::Path) -> bool {
+    exe.ancestors()
+        .any(|p| p.extension().is_some_and(|ext| ext == "app"))
+}
+
+#[cfg(target_os = "macos")]
+fn macos_support_dir() -> Option<PathBuf> {
+    let home = std::env::var_os("HOME")
+        .filter(|v| !v.is_empty())
+        .map(PathBuf::from)?;
+    Some(
+        home.join("Library")
+            .join("Application Support")
+            .join("SubVox"),
+    )
 }
 
 /// 读一个键。空值等于没设置。
@@ -35,6 +63,9 @@ pub fn get(key: &str) -> Option<String> {
 /// 写一个键，其余的键原样保留。
 pub fn set(key: &str, value: &str) {
     let p = path();
+    if let Some(parent) = p.parent() {
+        let _ = std::fs::create_dir_all(parent);
+    }
     let text = std::fs::read_to_string(&p).unwrap_or_default();
     let _ = std::fs::write(&p, with_value(&text, key, value));
 }

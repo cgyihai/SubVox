@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! 便携部署验证：`subvox`、统一 CLI `supes` 与渲染器库放在同一目录即可使用。
+//! 便携部署验证：`subvox`、统一 CLI `supes` 与 `csri/` 渲染器目录放在同一目录即可使用。
 //!
 //! 这是"拷给别人也能直接跑"的唯一前提。查找逻辑在 `avs::runner::locate` 与
 //! `supes::runner::locate`，这里验的是 `dist/` 这份发布目录本身是否自洽。
@@ -34,9 +34,10 @@ fn test_dist_layout_is_self_contained() {
     } else {
         &["vsfiltermod.so", "libvsfiltermod.so"]
     };
+    let csri = dist.join("csri");
     assert!(
-        renderers.iter().any(|n| dist.join(n).is_file()),
-        "dist 里缺少渲染器库 {renderers:?}——字幕渲染会因为找不到渲染器而失败"
+        renderers.iter().any(|n| csri.join(n).is_file()),
+        "dist/csri 里缺少渲染器库 {renderers:?}——字幕渲染会因为找不到渲染器而失败"
     );
 
     // CLI 确实可执行，且是统一后的 SUPes
